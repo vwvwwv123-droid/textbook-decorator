@@ -27,6 +27,23 @@ tags: [project, 교재꾸미기]
 $env:OCR_PHOTO="사진경로"; npx playwright test ocr-manual
 ```
 
+### 배포 (폰에서 쓰기)
+
+앱 주소: https://vwvwwv123-droid.github.io/textbook-decorator/ → 폰에서 열고 「홈 화면에 추가」.
+
+이 폴더만 떼어 공개 저장소 `vwvwwv123-droid/textbook-decorator` main에 올리면 GitHub Actions(`.github/workflows/deploy.yml`)가 테스트 → 빌드 → Pages 배포를 한다. 1~2분 뒤 반영.
+
+vault 폴더(`challenge`)에서, 커밋한 뒤:
+
+```
+git -c core.quotepath=false subtree split --prefix=교재꾸미기 -b textbook-deploy
+git push https://vwvwwv123-droid@github.com/vwvwwv123-droid/textbook-decorator.git textbook-deploy:main
+git branch -D textbook-deploy
+```
+
+- 공개 저장소다. API 키·교재 사진·교재 본문·개인 정보를 이 폴더에 넣지 않는다.
+- 문서와 API 키는 각자 기기에만 저장된다. 주소를 아는 사람도 내 문서는 못 본다.
+
 ### 폴더
 
 | 폴더 | 역할 |
