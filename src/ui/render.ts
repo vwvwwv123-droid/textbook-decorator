@@ -1,6 +1,6 @@
 // 칸 목록 → 테마 입힌 화면 (F5) + 워터마크 (F7)
 import { getTheme, splitHeadingNumber, type ThemeId } from '../domain/themes';
-import type { Block } from '../domain/types';
+import type { Block, Explanation } from '../domain/types';
 import { encodeHidden } from '../domain/watermark';
 import { h } from './dom';
 
@@ -8,6 +8,7 @@ export interface RenderOptions {
   theme: ThemeId;
   watermark: string; // 보이는 워터마크 글
   hiddenId: string; // 숨은 워터마크 (기기번호)
+  explanations?: Explanation[]; // 해설 상자 (F9, 원문 아님)
 }
 
 export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
@@ -16,7 +17,9 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
   for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
 
   let hiddenPlaced = false;
-  for (const b of blocks) {
+  const explainAfter = new Map<number, string[]>();
+  for (const x of opt.explanations ?? []) explainAfter.set(x.afterBlock, [...(explainAfter.get(x.afterBlock) ?? []), x.text]);
+  for (const [i, b] of blocks.entries()) {
     switch (b.kind) {
       case 'heading': {
         const { num, title } = splitHeadingNumber(b.text);
@@ -35,6 +38,7 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
       case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;
       case 'figure': root.append(h('p', { class: 'fig' }, b.caption)); break; // "[그림]" 표시는 CSS로 (원문 대조에 안 섞이게)
     }
+    for (const text of explainAfter.get(i) ?? []) root.append(h('aside', { class: 'explain' }, text));
   }
   root.append(h('div', { class: 'wm', 'aria-hidden': 'true', style: `background-image:url("${watermarkTile(opt.watermark)}")` }));
   root.append(h('div', { class: 'wm-foot' }, opt.watermark));
@@ -48,10 +52,10 @@ export function watermarkTile(text: string): string {
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-/** 화면에 실제로 보이는 본문 글자 (워터마크 제외). 칸마다 줄을 바꾼다 */
+/** 화면에 실제로 보이는 본문 글자 (워터마크·해설 제외). 칸마다 줄을 바꾼다 */
 export function shownText(doc: HTMLElement): string {
   return [...doc.children]
-    .filter((el) => !el.classList.contains('wm') && !el.classList.contains('wm-foot'))
+    .filter((el) => !el.classList.contains('wm') && !el.classList.contains('wm-foot') && !el.classList.contains('explain'))
     .map((el) => el.textContent ?? '')
     .join('\n');
 }

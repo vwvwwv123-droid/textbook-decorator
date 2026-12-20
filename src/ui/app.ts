@@ -1,6 +1,8 @@
 // 화면: 목록 → 넣기(사진·PDF) → 처리 → 보기
 import { getEngine } from '../engine';
-import type { Doc, EngineName } from '../domain/types';
+import type { Doc, Explanation } from '../domain/types';
+import type { UsageRecord } from '../domain/cost';
+import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
 import { InputError, readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
@@ -9,10 +11,9 @@ import { renderBlocks, shownText } from './render';
 import { verify } from '../domain/verify';
 import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
 import { visibleText } from '../domain/watermark';
-import { deviceId, owner, setOwner } from '../store/settings';
+import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner } from '../store/settings';
 
 const app = document.getElementById('app')!;
-const engineName = (): EngineName => (localStorage.getItem('engine') as EngineName) || 'free';
 
 function screen(...children: (Node | string | null | false | undefined)[]) {
   app.replaceChildren(...children.filter((c): c is Node | string => !!c));
@@ -95,13 +96,18 @@ async function processPhotos(files: File[], turns: number[], title: string) {
   try {
     const blocks = [];
     const original: string[] = [];
+    const explanations: Explanation[] = [];
+    const usage: UsageRecord[] = [];
     for (let i = 0; i < files.length; i++) {
       const canvas = await rotatedCanvas(files[i]!, turns[i]!);
       const r = await engine.read(canvas, (p, t) => set((i + p) / files.length, `${i + 1}/${files.length}쪽 · ${t}`));
+      // 해설 번호는 쪽 안의 칸 번호라, 앞쪽 칸 수만큼 밀어 준다
+      explanations.push(...(r.explanations ?? []).map((x) => ({ ...x, afterBlock: x.afterBlock + blocks.length })));
       blocks.push(...r.blocks);
       original.push(r.original);
+      if (r.usage) usage.push(r.usage);
     }
-    await finish({ title, source: 'photo', pages: files.length, blocks, originalText: original.join('\n'), engine: engine.name });
+    await finish({ title, source: 'photo', pages: files.length, blocks, originalText: original.join('\n'), engine: engine.name, explanations, usage });
   } catch (e) {
     showHome(e instanceof Error ? e.message : '처리하지 못했어요.');
   }
@@ -118,26 +124,58 @@ async function processPdf(file: File) {
   }
 }
 
-async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'>) {
+async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'> & { explanations?: Explanation[] }) {
   if (d.blocks.length === 0) return showHome('글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
-  const doc: Doc = { ...d, id: newId(), createdAt: new Date().toISOString(), explanations: [] };
+  const doc: Doc = { ...d, id: newId(), createdAt: new Date().toISOString(), explanations: d.explanations ?? [] };
   await saveDoc(doc);
   showDoc(doc.id);
 }
 
 // ---- 설정 ----
-function showSettings() {
-  const name = h('input', { value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름', style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
+async function showSettings() {
+  const input = (props: Record<string, string>) => h('input', { ...props, style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
+  const name = input({ value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름' });
+  const key = input({ type: 'password', value: apiKey(), placeholder: 'sk-ant-...', 'aria-label': 'Claude API 키', autocomplete: 'off' });
+  const rate = input({ type: 'number', value: String(krwPerUsd()), 'aria-label': '환율', min: '1' });
+  let engine = engineName();
+  let chosenModel: ModelId = model();
+  const engineRadios = h('div', { class: 'row', role: 'radiogroup', 'aria-label': '엔진' },
+    ...(['free', 'claude'] as const).map((n) => {
+      const b = h('button', { role: 'radio', class: n === engine ? 'chip on' : 'chip', 'aria-checked': String(n === engine) }, n === 'free' ? '무료 (Tesseract)' : '유료 (Claude API)');
+      b.addEventListener('click', () => { engine = n; engineRadios.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); });
+      return b;
+    }));
+  const modelSel = h('select', { 'aria-label': '모델', style: 'font:inherit;padding:8px;border-radius:10px;width:100%' },
+    ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === chosenModel) o.selected = true; return o; }));
+  modelSel.addEventListener('change', () => { chosenModel = modelSel.value as ModelId; });
+  const docs = await listDocs();
+  const total = sumUsd(docs.flatMap((d) => d.usage ?? []));
+  const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
+
   screen(
     h('header', {}, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, '설정')),
     h('div', { class: 'card' },
       h('b', {}, '워터마크 이름'),
       h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
-      name,
-      h('p', {}, h('button', { class: 'primary', onclick: () => { setOwner(name.value); showHome(); } }, '저장'))),
+      name),
     h('div', { class: 'card' },
-      h('b', {}, '엔진'),
-      h('p', { class: 'muted' }, '무료 엔진 (Tesseract) 사용 중. 유료 엔진(Claude API)은 M4에서 연결해요 — 출시 전 필수.')),
+      h('b', {}, '엔진'), engineRadios,
+      h('p', { class: 'muted' }, '⚠ 출시 전에는 유료 엔진이 필수예요. 무료 엔진은 해설이 없고 휘어진 사진을 자주 틀려요.'),
+      h('label', { class: 'muted' }, '모델'), modelSel,
+      h('label', { class: 'muted' }, 'Claude API 키'), key,
+      h('p', { class: 'muted' }, '키는 이 기기 브라우저에만 저장돼요. 혼자 쓸 때만 이 방식을 쓰고, 출시할 때는 중계 서버로 바꿔요(M5). 키를 지우려면 칸을 비우고 저장하세요.'),
+      h('label', { class: 'muted' }, '환율 (1달러 = ?원)'), rate),
+    h('div', { class: 'card' },
+      h('b', {}, '지금까지 쓴 비용'),
+      h('p', { 'data-testid': 'total-cost' }, pages ? `${pages}쪽 · ${formatCost(total, krwPerUsd())} · 쪽당 ${formatCost(total / pages, krwPerUsd())}` : '아직 유료 엔진을 쓰지 않았어요.')),
+    h('p', {}, h('button', { class: 'primary', onclick: () => {
+      setOwner(name.value);
+      setApiKey(key.value);
+      setModel(chosenModel);
+      setEngineName(engine);
+      if (Number(rate.value) > 0) setKrwPerUsd(Number(rate.value));
+      showHome();
+    } }, '저장')),
   );
 }
 
@@ -146,7 +184,7 @@ async function showDoc(id: string, a4 = false) {
   const doc = await getDoc(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
   const theme: ThemeId = doc.theme ?? DEFAULT_THEME;
-  const page = renderBlocks(doc.blocks, { theme, watermark: visibleText(owner(), deviceId(), new Date()), hiddenId: deviceId() });
+  const page = renderBlocks(doc.blocks, { theme, watermark: visibleText(owner(), deviceId(), new Date()), hiddenId: deviceId(), explanations: doc.explanations });
   const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
   const setTheme = async (t: ThemeId) => { await saveDoc({ ...doc, theme: t }); showDoc(id, a4); };
   screen(
@@ -158,7 +196,7 @@ async function showDoc(id: string, a4 = false) {
       h('div', { class: 'row' },
         h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '📱 화면 보기' : '📄 A4 보기'),
         h('button', { class: 'chip', onclick: () => print() }, '🖨 인쇄'),
-        h('span', { class: 'muted' }, `${getEngine(doc.engine).label} · ${doc.pages}쪽`))),
+        h('span', { class: 'muted', 'data-testid': 'doc-meta' }, `${doc.engine === 'claude' ? '유료 엔진 (Claude)' : '무료 엔진 (Tesseract)'} · ${doc.pages}쪽${doc.usage?.length ? ' · 비용 ' + formatCost(sumUsd(doc.usage), krwPerUsd()) : ''}`))),
     verifyBox(doc.originalText, shownText(page)),
     sheet,
     h('div', { class: 'row no-print', style: 'margin-top:14px' },

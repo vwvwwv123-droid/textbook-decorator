@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+
+// 실제 API는 부르지 않는다: api.anthropic.com 요청을 가짜 답으로 바꿔치기한다
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const page1 = {
+  transcript: '3.5 일관된 해싱\n모듈로 해싱은 나머지를 사용합니다.',
+  blocks: [
+    { kind: 'heading', level: 2, title: '', text: '3.5 일관된 해싱' },
+    { kind: 'paragraph', level: 0, title: '', text: '모듈로 해싱은 나머지를 사용합니다.' },
+  ],
+  explanations: [{ afterBlock: 1, text: '17 % 5 = 2 처럼 나눗셈의 나머지예요.' }],
+};
+
+test('유료 엔진: 설정 → 사진 → 칸·해설·원문 대조·비용 (M4)', async ({ page }) => {
+  let body: Record<string, unknown> | null = null;
+  let headers: Record<string, string> = {};
+  await page.route('https://api.anthropic.com/**', async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+    body = route.request().postDataJSON();
+    headers = await route.request().allHeaders();
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+      body: JSON.stringify({
+        id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5',
+        content: [{ type: 'text', text: JSON.stringify(page1) }],
+        stop_reason: 'end_turn', stop_sequence: null,
+        usage: { input_tokens: 6300, output_tokens: 2200, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+      }),
+    });
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: '설정' }).click();
+  await page.getByRole('radio', { name: '유료 (Claude API)' }).click();
+  await page.getByLabel('모델').selectOption('claude-sonnet-5-5');
+  await page.getByLabel('Claude API 키').fill('sk-ant-test');
+  await page.getByRole('button', { name: '저장' }).click();
+  await expect(page.getByText('엔진: 유료 엔진 (Claude sonnet 5.5)')).toBeVisible();
+
+  await page.getByTestId('photo-input').setInputFiles({ name: 'p1.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: '글자 읽기 시작' }).click();
+  await expect(page.locator('.doc h2')).toContainText('일관된 해싱');
+  await expect(page.locator('.doc .explain')).toContainText('나눗셈의 나머지');
+  await expect(page.getByTestId('verify')).toContainText('원문과 같아요');
+  await expect(page.getByTestId('doc-meta')).toContainText('비용 약 50원');
+  if (process.env.CLAUDE_SHOT) await page.screenshot({ path: process.env.CLAUDE_SHOT, fullPage: true });
+
+  // SDK 1.23은 키를 authorization 헤더로 보낸다. 브라우저 직접 호출 표시도 확인
+  expect(headers['authorization'] ?? headers['x-api-key']).toContain('sk-ant-test');
+  expect(headers['anthropic-dangerous-direct-browser-access']).toBe('true');
+  expect(body!['model']).toBe('claude-sonnet-5-5');
+  expect(body!['fallbacks']).toBe('default');
+
+  await page.getByRole('button', { name: '←' }).click();
+  await page.getByRole('button', { name: '설정' }).click();
+  await expect(page.getByTestId('total-cost')).toContainText('1쪽');
+});
+
+test('유료 엔진: 키가 없으면 안내 (M4)', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('engine', 'claude'));
+  await page.reload();
+  await page.getByTestId('photo-input').setInputFiles({ name: 'p1.png', mimeType: 'image/png', buffer: PNG });
+  await page.getByRole('button', { name: '글자 읽기 시작' }).click();
+  await expect(page.getByRole('alert')).toContainText('API 키를 넣어 주세요');
+});

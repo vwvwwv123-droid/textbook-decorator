@@ -1,4 +1,5 @@
 // 엔진 약속 (설계 D3). 이 약속만 지키면 무료 ↔ 유료를 바꿔 끼울 수 있다.
+import type { UsageRecord } from '../domain/cost';
 import type { Block, EngineName, Explanation } from '../domain/types';
 
 /** 사진 한 장 또는 PDF를 그림으로 바꾼 한 쪽 */
@@ -10,6 +11,10 @@ export type Progress = (ratio: number, label: string) => void;
 export interface ReadResult {
   blocks: Block[];
   original: string;
+  /** 해설 (유료 엔진). afterBlock은 이 쪽 blocks 안의 번호 */
+  explanations?: Explanation[];
+  /** 토큰·비용 (유료 엔진, F10) */
+  usage?: UsageRecord;
 }
 
 export interface Engine {
