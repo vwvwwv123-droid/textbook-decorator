@@ -6,6 +6,9 @@ import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
 import { h } from './dom';
 import { renderBlocks } from './render';
+import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
+import { visibleText } from '../domain/watermark';
+import { deviceId, owner, setOwner } from '../store/settings';
 
 const app = document.getElementById('app')!;
 const engineName = (): EngineName => (localStorage.getItem('engine') as EngineName) || 'free';
@@ -33,7 +36,7 @@ export async function showHome(message?: string) {
   const engine = getEngine(engineName());
 
   screen(
-    h('header', {}, h('h1', {}, '📚 교재꾸미기')),
+    h('header', {}, h('h1', {}, '📚 교재꾸미기'), h('button', { onclick: () => showSettings(), 'aria-label': '설정' }, '⚙')),
     message ? errorBox(message) : null,
     h('div', { class: 'card' },
       h('div', { class: 'row' },
@@ -118,15 +121,42 @@ async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'>) {
   showDoc(doc.id);
 }
 
+// ---- 설정 ----
+function showSettings() {
+  const name = h('input', { value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름', style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
+  screen(
+    h('header', {}, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, '설정')),
+    h('div', { class: 'card' },
+      h('b', {}, '워터마크 이름'),
+      h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
+      name,
+      h('p', {}, h('button', { class: 'primary', onclick: () => { setOwner(name.value); showHome(); } }, '저장'))),
+    h('div', { class: 'card' },
+      h('b', {}, '엔진'),
+      h('p', { class: 'muted' }, '무료 엔진 (Tesseract) 사용 중. 유료 엔진(Claude API)은 M4에서 연결해요 — 출시 전 필수.')),
+  );
+}
+
 // ---- 보기 ----
-async function showDoc(id: string) {
+async function showDoc(id: string, a4 = false) {
   const doc = await getDoc(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
+  const theme: ThemeId = doc.theme ?? DEFAULT_THEME;
+  const page = renderBlocks(doc.blocks, { theme, watermark: visibleText(owner(), deviceId(), new Date()), hiddenId: deviceId() });
+  const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
+  const setTheme = async (t: ThemeId) => { await saveDoc({ ...doc, theme: t }); showDoc(id, a4); };
   screen(
-    h('header', {}, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, doc.title)),
-    h('p', { class: 'muted' }, h('span', { class: 'badge' }, getEngine(doc.engine).label), ` · ${doc.pages}쪽 · 칸 ${doc.blocks.length}개`),
-    h('div', { class: 'card' }, renderBlocks(doc.blocks)),
-    h('div', { class: 'row' },
+    h('header', { class: 'no-print' }, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, doc.title)),
+    h('div', { class: 'no-print toolbar' },
+      h('div', { class: 'row', role: 'radiogroup', 'aria-label': '테마' },
+        ...THEMES.map((t) => h('button', { role: 'radio', 'aria-checked': String(t.id === theme), class: t.id === theme ? 'chip on' : 'chip', onclick: () => setTheme(t.id),
+          style: `--chip:${t.vars['--t-accent']}` }, h('i', {}), t.name))),
+      h('div', { class: 'row' },
+        h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '📱 화면 보기' : '📄 A4 보기'),
+        h('button', { class: 'chip', onclick: () => print() }, '🖨 인쇄'),
+        h('span', { class: 'muted' }, `${getEngine(doc.engine).label} · ${doc.pages}쪽`))),
+    sheet,
+    h('div', { class: 'row no-print', style: 'margin-top:14px' },
       h('button', { onclick: async () => { if (confirm('이 문서를 지울까요?')) { await deleteDoc(doc.id); showHome(); } } }, '🗑 지우기')),
   );
 }

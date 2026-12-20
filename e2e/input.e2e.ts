@@ -6,7 +6,8 @@ test('글자 PDF → 칸 나누기 → 저장되어 목록에 남음 (F2·F4·N1
   await expect(page.getByText('개발용 무료 엔진이에요')).toBeVisible();
   const pdf = makePdf(['3.5 Consistent Hashing', '', 'Consistent hashing spreads data across nodes', 'and moves only a few keys when a node is added.', '', 'function getNode(key, numNodes) {', 'return hashValue % numNodes;', '}']);
   await page.getByTestId('pdf-input').setInputFiles({ name: 'hashing.pdf', mimeType: 'application/pdf', buffer: pdf });
-  await expect(page.locator('h2', { hasText: '3.5 Consistent Hashing' })).toBeVisible();
+  await expect(page.locator('.doc h2')).toContainText('Consistent Hashing');
+  await expect(page.locator('.doc h2 .num')).toHaveText('3.5');
   await expect(page.locator('.doc p', { hasText: 'spreads data across nodes and moves only' })).toBeVisible();
   await expect(page.locator('.doc pre')).toContainText('return hashValue % numNodes;');
   await page.reload();

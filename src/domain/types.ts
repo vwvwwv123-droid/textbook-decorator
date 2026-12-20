@@ -1,4 +1,5 @@
 // 데이터 모델 (설계 3장). 화면·저장·엔진 코드를 모른다.
+import type { ThemeId } from './themes';
 
 /** 교재 한 부분. 엔진이 읽은 글을 이 칸들로 나눈다 (F4) */
 export type Block =
@@ -28,4 +29,6 @@ export interface Doc {
   pages: number;
   blocks: Block[];
   explanations: Explanation[];
+  /** 고른 테마. 없으면 기본 테마 (F5) */
+  theme?: ThemeId;
 }

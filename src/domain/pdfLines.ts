@@ -29,9 +29,10 @@ export function toLines(items: PdfItem[]): Line[] {
   return lines;
 }
 
-function median(xs: number[]): number {
+/** 아래쪽 25% 값. 문단이 짧고 많으면 중앙값이 "문단 사이 간격"이 되어 버려서 아래쪽 값을 "보통 줄 간격"으로 쓴다 */
+function lowerQuartile(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
-  return s.length ? s[Math.floor(s.length / 2)]! : 0;
+  return s.length ? s[Math.floor(s.length / 4)]! : 0;
 }
 
 /** 문단 목록 (문단 안 줄은 \n) */
@@ -39,7 +40,7 @@ export function toParagraphs(items: PdfItem[]): string[] {
   const lines = toLines(items);
   if (lines.length === 0) return [];
   const gaps = lines.slice(1).map((l, i) => Math.abs(lines[i]!.y - l.y)).filter((g) => g > 0);
-  const normal = median(gaps) || lines[0]!.h * 1.4;
+  const normal = lowerQuartile(gaps) || lines[0]!.h * 1.4;
   const paras: string[][] = [[lines[0]!.text]];
   for (let i = 1; i < lines.length; i++) {
     const prev = lines[i - 1]!, line = lines[i]!;

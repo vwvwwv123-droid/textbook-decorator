@@ -19,9 +19,42 @@ button:disabled { opacity:.5; cursor:default; }
 .thumb img { width:100%; height:110px; object-fit:contain; transition:transform .2s; }
 .thumb button { padding:4px 10px; font-size:13px; margin-top:4px; }
 progress { width:100%; height:10px; accent-color:var(--accent); }
-.doc h2 { font-size:24px; } .doc h3 { font-size:19px; }
-.doc p { margin:0 0 14px; word-break:keep-all; }
-.doc pre { background:#2d2420; color:#f8e9dc; border-radius:12px; padding:14px 16px; overflow:auto; font-size:13.5px; line-height:1.6; }
-.doc .note { background:var(--soft); border-radius:14px; padding:12px 16px; margin:12px 0; }
-.doc .math { font-family:Consolas,monospace; background:#fff; border:1px dashed var(--line); border-radius:10px; padding:8px 14px; }
 .hidden { display:none; }
+.toolbar { display:flex; flex-direction:column; gap:8px; margin-bottom:14px; }
+.chip { padding:7px 14px; font-size:14px; }
+.chip i { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--chip, transparent); margin-right:6px; vertical-align:0; }
+.chip.on { outline:2px solid var(--accent); }
+
+/* ---- 테마 입힌 문서 (F5) ---- */
+.sheet { margin:0 auto; }
+.doc { position:relative; overflow:hidden; background:var(--t-page); color:var(--t-ink); font-family:var(--t-font); border-radius:var(--t-radius); padding:36px 40px; box-shadow:0 8px 30px #6b4a3a22; line-height:1.85; }
+.doc .th { display:flex; align-items:center; gap:12px; margin:8px 0 18px; }
+.doc h2.th { font-size:28px; } .doc h3.th { font-size:20px; }
+.doc .th .num { background:var(--t-accent); color:var(--t-on-accent); border-radius:calc(var(--t-radius) * .7); padding:0 12px; font-size:.85em; }
+.doc p { margin:0 0 14px; word-break:keep-all; }
+.doc pre { background:var(--t-code-bg); color:var(--t-code-ink); border-radius:calc(var(--t-radius) * .7); padding:14px 16px; overflow:auto; font-size:13.5px; line-height:1.6; white-space:pre-wrap; }
+.doc .note { background:var(--t-soft); border-radius:var(--t-radius); padding:14px 18px; margin:14px 0; }
+.doc .note b { color:var(--t-accent); }
+.doc .math { font-family:Consolas,monospace; background:var(--t-soft); border-radius:10px; padding:8px 14px; margin:0 0 14px; white-space:pre-line; }
+.doc .fig { opacity:.7; font-size:14px; }
+
+/* ---- 워터마크 (F7) ---- */
+.doc .wm { position:absolute; inset:0; pointer-events:none; background-repeat:repeat; opacity:.14; z-index:2; }
+.doc[data-theme="night"] .wm { opacity:.22; }
+.doc .wm-foot { margin-top:24px; padding-top:8px; border-top:1px dashed currentColor; font-size:11px; opacity:.5; text-align:right; }
+
+/* ---- A4 (F6) ---- */
+.sheet.a4 .doc { width:210mm; min-height:297mm; padding:18mm; border-radius:2px; }
+.sheet.a4 { overflow-x:auto; }
+@page { size:A4; margin:14mm; }
+@media print {
+  body { background:#fff; }
+  #app { max-width:none; padding:0; }
+  .no-print { display:none !important; }
+  .doc, .sheet.a4 .doc { box-shadow:none; width:auto; min-height:0; padding:0; border-radius:0; overflow:visible; }
+  .doc pre, .doc .note, .doc .math { break-inside:avoid; }
+  .doc .th { break-after:avoid; }
+  * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  /* 밤 공부 테마는 인쇄할 때 잉크를 아끼려고 밝게 바꾼다 */
+  .doc[data-theme="night"] { --t-page:#fff !important; --t-ink:#1d1d1f !important; --t-soft:#f3f3f3 !important; --t-code-bg:#f5f5f5 !important; --t-code-ink:#1d1d1f !important; --t-accent:#b7791f !important; }
+}

@@ -1,18 +1,49 @@
-// 칸 목록 → 화면 (M1은 기본 모양만. 테마는 M2)
+// 칸 목록 → 테마 입힌 화면 (F5) + 워터마크 (F7)
+import { getTheme, splitHeadingNumber, type ThemeId } from '../domain/themes';
 import type { Block } from '../domain/types';
+import { encodeHidden } from '../domain/watermark';
 import { h } from './dom';
 
-export function renderBlocks(blocks: Block[]): HTMLElement {
-  const root = h('article', { class: 'doc' });
+export interface RenderOptions {
+  theme: ThemeId;
+  watermark: string; // 보이는 워터마크 글
+  hiddenId: string; // 숨은 워터마크 (기기번호)
+}
+
+export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
+  const theme = getTheme(opt.theme);
+  const root = h('article', { class: 'doc', 'data-theme': theme.id });
+  for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
+
+  let hiddenPlaced = false;
   for (const b of blocks) {
     switch (b.kind) {
-      case 'heading': root.append(h(b.level === 1 ? 'h1' : b.level === 2 ? 'h2' : 'h3', {}, b.text)); break;
-      case 'paragraph': root.append(h('p', {}, b.text)); break;
+      case 'heading': {
+        const { num, title } = splitHeadingNumber(b.text);
+        const tag = b.level === 1 ? 'h1' : b.level === 2 ? 'h2' : 'h3';
+        root.append(h(tag, { class: 'th' }, num ? h('span', { class: 'num' }, num) : null, title));
+        break;
+      }
+      case 'paragraph': {
+        const text = hiddenPlaced ? b.text : b.text + encodeHidden(opt.hiddenId);
+        hiddenPlaced = true;
+        root.append(h('p', {}, text));
+        break;
+      }
       case 'code': root.append(h('pre', {}, b.text)); break;
       case 'math': root.append(h('div', { class: 'math' }, b.text)); break;
       case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;
-      case 'figure': root.append(h('p', { class: 'muted' }, '[그림] ' + b.caption)); break;
+      case 'figure': root.append(h('p', { class: 'fig' }, '[그림] ' + b.caption)); break;
     }
   }
+  root.append(h('div', { class: 'wm', 'aria-hidden': 'true', style: `background-image:url("${watermarkTile(opt.watermark)}")` }));
+  root.append(h('div', { class: 'wm-foot' }, opt.watermark));
   return root;
+}
+
+/** 비스듬한 워터마크 글자 한 칸 (SVG). 배경으로 반복해서 깐다 */
+export function watermarkTile(text: string): string {
+  const esc = text.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="120" text-anchor="middle" transform="rotate(-24 180 110)" font-family="sans-serif" font-size="15" fill="#888">${esc}</text></svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }

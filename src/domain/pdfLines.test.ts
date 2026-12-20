@@ -16,6 +16,10 @@ describe('toParagraphs (F2)', () => {
     const items: PdfItem[] = [{ str: '일관된 ', y: 700, h: 12, eol: false }, { str: '해싱', y: 700, h: 12, eol: true }];
     expect(toParagraphs(items)).toEqual(['일관된 해싱']);
   });
+  it('짧은 문단이 많아 문단 사이 간격이 더 흔해도 나눈다', () => {
+    const items = [line('제목', 760), line('본문', 720), line('코드1', 680), line('코드2', 660), line('코드3', 640)];
+    expect(toParagraphs(items)).toEqual(['제목', '본문', '코드1\n코드2\n코드3']);
+  });
   it('빈 조각만 있으면 빈 목록', () => {
     expect(toParagraphs([{ str: '', y: 0, h: 0, eol: true }])).toEqual([]);
   });
