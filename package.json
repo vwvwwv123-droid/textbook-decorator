@@ -1,0 +1,27 @@
+{
+  "name": "textbook-decorator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "e2e": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}

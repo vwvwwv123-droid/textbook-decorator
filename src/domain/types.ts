@@ -1,0 +1,31 @@
+// 데이터 모델 (설계 3장). 화면·저장·엔진 코드를 모른다.
+
+/** 교재 한 부분. 엔진이 읽은 글을 이 칸들로 나눈다 (F4) */
+export type Block =
+  | { kind: 'heading'; level: 1 | 2 | 3; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'note'; title: string; text: string }
+  | { kind: 'code'; text: string }
+  | { kind: 'math'; text: string }
+  | { kind: 'figure'; caption: string };
+
+/** 해설 상자 (F9, 유료 엔진만). 원문 칸 번호에 붙는다 */
+export interface Explanation {
+  afterBlock: number;
+  text: string;
+}
+
+export type EngineName = 'free' | 'claude';
+export type SourceKind = 'photo' | 'pdf';
+
+/** 저장되는 문서 한 개. 원본 사진은 저장하지 않는다 (N1) */
+export interface Doc {
+  id: string;
+  title: string;
+  createdAt: string; // ISO
+  source: SourceKind;
+  engine: EngineName;
+  pages: number;
+  blocks: Block[];
+  explanations: Explanation[];
+}

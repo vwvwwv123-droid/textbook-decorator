@@ -1,0 +1,132 @@
+// 화면: 목록 → 넣기(사진·PDF) → 처리 → 보기
+import { getEngine } from '../engine';
+import type { Doc, EngineName } from '../domain/types';
+import { InputError, readPdf } from '../input/pdf';
+import { rotatedCanvas } from '../input/photo';
+import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
+import { h } from './dom';
+import { renderBlocks } from './render';
+
+const app = document.getElementById('app')!;
+const engineName = (): EngineName => (localStorage.getItem('engine') as EngineName) || 'free';
+
+function screen(...children: (Node | string | null | false | undefined)[]) {
+  app.replaceChildren(...children.filter((c): c is Node | string => !!c));
+  window.scrollTo(0, 0);
+}
+
+function errorBox(msg: string) {
+  return h('div', { class: 'error', role: 'alert' }, msg);
+}
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+// ---- 목록 ----
+export async function showHome(message?: string) {
+  const docs = await listDocs();
+  const photoInput = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden', 'data-testid': 'photo-input' });
+  const pdfInput = h('input', { type: 'file', accept: 'application/pdf', class: 'hidden', 'data-testid': 'pdf-input' });
+  photoInput.addEventListener('change', () => photoInput.files?.length && showPhotos([...photoInput.files]));
+  pdfInput.addEventListener('change', () => pdfInput.files?.[0] && processPdf(pdfInput.files[0]));
+  const engine = getEngine(engineName());
+
+  screen(
+    h('header', {}, h('h1', {}, '📚 교재꾸미기')),
+    message ? errorBox(message) : null,
+    h('div', { class: 'card' },
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: () => photoInput.click() }, '📷 사진 넣기'),
+        h('button', { class: 'primary', onclick: () => pdfInput.click() }, '📄 PDF 넣기'),
+      ),
+      h('p', { class: 'muted' }, `엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
+      photoInput, pdfInput,
+    ),
+    engine.name === 'free' ? h('div', { class: 'warn' }, '⚠ 개발용 무료 엔진이에요. 출시 전에는 유료 엔진(Claude API)으로 반드시 바꿔야 해요.') : null,
+    h('div', { class: 'doclist' },
+      docs.length === 0 ? h('p', { class: 'muted' }, '아직 넣은 교재가 없어요.') : null,
+      ...docs.map((d) =>
+        h('button', { class: 'item', onclick: () => showDoc(d.id) },
+          h('b', {}, d.title), h('br'),
+          h('span', { class: 'muted' }, `${d.source === 'pdf' ? 'PDF' : '사진'} ${d.pages}쪽 · ${d.createdAt.slice(0, 10)}`))),
+    ),
+  );
+}
+
+// ---- 사진: 순서·방향 확인 ----
+function showPhotos(files: File[]) {
+  const turns = files.map(() => 0);
+  const urls = files.map((f) => URL.createObjectURL(f));
+  const title = h('input', { value: files[0]!.name.replace(/\.[^.]+$/, ''), style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
+  const thumbs = h('div', { class: 'thumbs' },
+    ...files.map((f, i) => {
+      const img = h('img', { src: urls[i]!, alt: f.name });
+      return h('div', { class: 'thumb' }, img, h('div', { class: 'muted' }, `${i + 1}쪽`),
+        h('button', { onclick: () => { turns[i] = (turns[i]! + 1) % 4; img.style.transform = `rotate(${turns[i]! * 90}deg)`; } }, '↻ 돌리기'));
+    }));
+  const done = () => urls.forEach((u) => URL.revokeObjectURL(u));
+  screen(
+    h('header', {}, h('button', { onclick: () => { done(); showHome(); } }, '←'), h('h1', {}, '사진 확인')),
+    h('div', { class: 'card' },
+      h('label', { class: 'muted' }, '제목'), title,
+      h('p', { class: 'muted' }, '글자가 바로 서 있게 돌려 주세요. 넣은 순서가 쪽 순서예요.'),
+      thumbs,
+      h('button', { class: 'primary', onclick: () => { done(); processPhotos(files, turns, title.value.trim() || '제목 없음'); } }, '글자 읽기 시작'),
+    ),
+  );
+}
+
+function progressScreen(title: string) {
+  const bar = h('progress', { max: '1', value: '0' });
+  const label = h('p', { class: 'muted' }, '준비 중');
+  screen(h('header', {}, h('h1', {}, title)), h('div', { class: 'card' }, label, bar,
+    h('p', { class: 'muted' }, '처음 한 번은 글자 데이터를 받느라 오래 걸려요.')));
+  return (ratio: number, text: string) => { bar.value = ratio; label.textContent = text; };
+}
+
+async function processPhotos(files: File[], turns: number[], title: string) {
+  const engine = getEngine(engineName());
+  const set = progressScreen('글자 읽는 중');
+  try {
+    const blocks = [];
+    for (let i = 0; i < files.length; i++) {
+      const canvas = await rotatedCanvas(files[i]!, turns[i]!);
+      blocks.push(...(await engine.read(canvas, (r, t) => set((i + r) / files.length, `${i + 1}/${files.length}쪽 · ${t}`))));
+    }
+    await finish({ title, source: 'photo', pages: files.length, blocks, engine: engine.name });
+  } catch (e) {
+    showHome(e instanceof Error ? e.message : '처리하지 못했어요.');
+  }
+}
+
+async function processPdf(file: File) {
+  const engine = getEngine(engineName());
+  const set = progressScreen('PDF 읽는 중');
+  try {
+    const { blocks, pages } = await readPdf(file, engine, set);
+    await finish({ title: file.name.replace(/\.pdf$/i, ''), source: 'pdf', pages, blocks, engine: engine.name });
+  } catch (e) {
+    showHome(e instanceof InputError || e instanceof Error ? e.message : 'PDF를 처리하지 못했어요.');
+  }
+}
+
+async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'>) {
+  if (d.blocks.length === 0) return showHome('글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
+  const doc: Doc = { ...d, id: newId(), createdAt: new Date().toISOString(), explanations: [] };
+  await saveDoc(doc);
+  showDoc(doc.id);
+}
+
+// ---- 보기 ----
+async function showDoc(id: string) {
+  const doc = await getDoc(id);
+  if (!doc) return showHome('문서를 찾지 못했어요.');
+  screen(
+    h('header', {}, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, doc.title)),
+    h('p', { class: 'muted' }, h('span', { class: 'badge' }, getEngine(doc.engine).label), ` · ${doc.pages}쪽 · 칸 ${doc.blocks.length}개`),
+    h('div', { class: 'card' }, renderBlocks(doc.blocks)),
+    h('div', { class: 'row' },
+      h('button', { onclick: async () => { if (confirm('이 문서를 지울까요?')) { await deleteDoc(doc.id); showHome(); } } }, '🗑 지우기')),
+  );
+}

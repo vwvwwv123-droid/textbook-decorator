@@ -1,0 +1,27 @@
+:root { --ink:#3b2f2a; --accent:#e4572e; --paper:#fffaf3; --soft:#fbeee2; --line:#e8d9ca; }
+* { box-sizing: border-box; }
+body { margin:0; background:#f3e9de; color:var(--ink); font-family: Pretendard, 'Malgun Gothic', system-ui, sans-serif; line-height:1.8; }
+#app { max-width:760px; margin:0 auto; padding:16px; }
+header { display:flex; align-items:center; gap:10px; margin:8px 0 18px; }
+header h1 { font-size:22px; margin:0; flex:1; }
+button, .btn { border:0; border-radius:999px; padding:10px 18px; background:#fff; color:var(--ink); font:inherit; font-size:15px; cursor:pointer; box-shadow:0 1px 3px #0002; }
+button.primary, .btn.primary { background:var(--accent); color:#fff; }
+button:disabled { opacity:.5; cursor:default; }
+.card { background:var(--paper); border-radius:18px; padding:18px 20px; margin-bottom:14px; box-shadow:0 4px 18px #6b4a3a14; }
+.row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.muted { color:#8a7262; font-size:14px; }
+.badge { display:inline-block; font-size:12px; border-radius:8px; padding:2px 8px; background:var(--soft); color:#9a5a3a; }
+.error { background:#fde8e4; color:#9b2c16; border-radius:12px; padding:12px 16px; margin-bottom:14px; }
+.warn { background:#fff4d6; border-radius:12px; padding:10px 14px; font-size:14px; margin-bottom:14px; }
+.doclist button.item { display:block; width:100%; text-align:left; border-radius:14px; margin-bottom:8px; }
+.thumbs { display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px; margin:12px 0; }
+.thumb { position:relative; background:#fff; border-radius:12px; padding:6px; text-align:center; }
+.thumb img { width:100%; height:110px; object-fit:contain; transition:transform .2s; }
+.thumb button { padding:4px 10px; font-size:13px; margin-top:4px; }
+progress { width:100%; height:10px; accent-color:var(--accent); }
+.doc h2 { font-size:24px; } .doc h3 { font-size:19px; }
+.doc p { margin:0 0 14px; word-break:keep-all; }
+.doc pre { background:#2d2420; color:#f8e9dc; border-radius:12px; padding:14px 16px; overflow:auto; font-size:13.5px; line-height:1.6; }
+.doc .note { background:var(--soft); border-radius:14px; padding:12px 16px; margin:12px 0; }
+.doc .math { font-family:Consolas,monospace; background:#fff; border:1px dashed var(--line); border-radius:10px; padding:8px 14px; }
+.hidden { display:none; }
