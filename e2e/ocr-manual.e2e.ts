@@ -11,6 +11,7 @@ test('사진 → 무료 엔진 글자 읽기', async ({ page }) => {
   for (let i = 0; i < Number(process.env.OCR_TURNS ?? 0); i++) await page.getByRole('button', { name: '↻ 돌리기' }).click();
   await page.getByRole('button', { name: '글자 읽기 시작' }).click();
   await expect(page.locator('.doc')).toBeVisible({ timeout: 280_000 });
+  console.log('VERIFY: ' + (await page.getByTestId('verify').innerText()));
   console.log('OCR_RESULT_START\n' + (await page.locator('.doc').innerText()) + '\nOCR_RESULT_END');
   await page.screenshot({ path: process.env.OCR_SHOT ?? 'test-results/ocr.png', fullPage: true });
 });

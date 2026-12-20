@@ -29,6 +29,8 @@ export interface Doc {
   pages: number;
   blocks: Block[];
   explanations: Explanation[];
+  /** 엔진이 읽은 글자 그대로 (원문 대조, F8). M3 전에 만든 문서에는 없다 */
+  originalText?: string;
   /** 고른 테마. 없으면 기본 테마 (F5) */
   theme?: ThemeId;
 }

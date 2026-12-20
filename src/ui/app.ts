@@ -5,7 +5,8 @@ import { InputError, readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
 import { h } from './dom';
-import { renderBlocks } from './render';
+import { renderBlocks, shownText } from './render';
+import { verify } from '../domain/verify';
 import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
 import { visibleText } from '../domain/watermark';
 import { deviceId, owner, setOwner } from '../store/settings';
@@ -93,11 +94,14 @@ async function processPhotos(files: File[], turns: number[], title: string) {
   const set = progressScreen('글자 읽는 중');
   try {
     const blocks = [];
+    const original: string[] = [];
     for (let i = 0; i < files.length; i++) {
       const canvas = await rotatedCanvas(files[i]!, turns[i]!);
-      blocks.push(...(await engine.read(canvas, (r, t) => set((i + r) / files.length, `${i + 1}/${files.length}쪽 · ${t}`))));
+      const r = await engine.read(canvas, (p, t) => set((i + p) / files.length, `${i + 1}/${files.length}쪽 · ${t}`));
+      blocks.push(...r.blocks);
+      original.push(r.original);
     }
-    await finish({ title, source: 'photo', pages: files.length, blocks, engine: engine.name });
+    await finish({ title, source: 'photo', pages: files.length, blocks, originalText: original.join('\n'), engine: engine.name });
   } catch (e) {
     showHome(e instanceof Error ? e.message : '처리하지 못했어요.');
   }
@@ -107,8 +111,8 @@ async function processPdf(file: File) {
   const engine = getEngine(engineName());
   const set = progressScreen('PDF 읽는 중');
   try {
-    const { blocks, pages } = await readPdf(file, engine, set);
-    await finish({ title: file.name.replace(/\.pdf$/i, ''), source: 'pdf', pages, blocks, engine: engine.name });
+    const { blocks, original, pages } = await readPdf(file, engine, set);
+    await finish({ title: file.name.replace(/\.pdf$/i, ''), source: 'pdf', pages, blocks, originalText: original, engine: engine.name });
   } catch (e) {
     showHome(e instanceof InputError || e instanceof Error ? e.message : 'PDF를 처리하지 못했어요.');
   }
@@ -155,8 +159,23 @@ async function showDoc(id: string, a4 = false) {
         h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '📱 화면 보기' : '📄 A4 보기'),
         h('button', { class: 'chip', onclick: () => print() }, '🖨 인쇄'),
         h('span', { class: 'muted' }, `${getEngine(doc.engine).label} · ${doc.pages}쪽`))),
+    verifyBox(doc.originalText, shownText(page)),
     sheet,
     h('div', { class: 'row no-print', style: 'margin-top:14px' },
       h('button', { onclick: async () => { if (confirm('이 문서를 지울까요?')) { await deleteDoc(doc.id); showHome(); } } }, '🗑 지우기')),
   );
+}
+
+// ---- 원문 대조 (F8) ----
+function verifyBox(original: string | undefined, shown: string): HTMLElement {
+  if (original === undefined) return h('div', { class: 'verify no-print muted' }, '원문 대조: 원문 기록이 없는 예전 문서예요.');
+  const r = verify(original, shown);
+  if (r.ok) return h('div', { class: 'verify ok no-print', 'data-testid': 'verify' }, `✅ 원문 대조: 글자가 원문과 같아요 (${r.sentences}문장)`);
+  const label = { missing: '빠짐', added: '더해짐', changed: '바뀜' } as const;
+  return h('details', { class: 'verify bad no-print', 'data-testid': 'verify' },
+    h('summary', {}, `⚠ 원문 대조: 원문과 다른 곳 ${r.changes.length}군데`),
+    h('ul', {}, ...r.changes.map((c) => h('li', {},
+      h('b', {}, label[c.kind] + ' '),
+      c.original ? h('div', {}, '원문: ', h('del', {}, c.original)) : null,
+      c.shown ? h('div', {}, '화면: ', h('ins', {}, c.shown)) : null))));
 }

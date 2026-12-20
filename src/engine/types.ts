@@ -6,11 +6,17 @@ export type PageImage = Blob | HTMLCanvasElement;
 
 export type Progress = (ratio: number, label: string) => void;
 
+/** 엔진이 읽은 결과. original은 칸으로 나누기 전 글자 그대로 (원문 대조용, F8) */
+export interface ReadResult {
+  blocks: Block[];
+  original: string;
+}
+
 export interface Engine {
   name: EngineName;
   label: string;
   /** 해설을 만들 수 있나 (무료 엔진은 false) */
   canExplain: boolean;
-  read(page: PageImage, onProgress?: Progress): Promise<Block[]>;
+  read(page: PageImage, onProgress?: Progress): Promise<ReadResult>;
   explain?(blocks: Block[]): Promise<Explanation[]>;
 }

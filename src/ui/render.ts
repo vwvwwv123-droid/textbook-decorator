@@ -33,7 +33,7 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
       case 'code': root.append(h('pre', {}, b.text)); break;
       case 'math': root.append(h('div', { class: 'math' }, b.text)); break;
       case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;
-      case 'figure': root.append(h('p', { class: 'fig' }, '[그림] ' + b.caption)); break;
+      case 'figure': root.append(h('p', { class: 'fig' }, b.caption)); break; // "[그림]" 표시는 CSS로 (원문 대조에 안 섞이게)
     }
   }
   root.append(h('div', { class: 'wm', 'aria-hidden': 'true', style: `background-image:url("${watermarkTile(opt.watermark)}")` }));
@@ -46,4 +46,12 @@ export function watermarkTile(text: string): string {
   const esc = text.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220"><text x="180" y="120" text-anchor="middle" transform="rotate(-24 180 110)" font-family="sans-serif" font-size="15" fill="#888">${esc}</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+/** 화면에 실제로 보이는 본문 글자 (워터마크 제외). 칸마다 줄을 바꾼다 */
+export function shownText(doc: HTMLElement): string {
+  return [...doc.children]
+    .filter((el) => !el.classList.contains('wm') && !el.classList.contains('wm-foot'))
+    .map((el) => el.textContent ?? '')
+    .join('\n');
 }

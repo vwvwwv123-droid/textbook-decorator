@@ -28,7 +28,8 @@ export const freeEngine: Engine = {
       b.paragraphs.flatMap((p) =>
         p.lines.map((l) => ({ text: cleanOcr(l.text.trim()), top: l.bbox.y0, bottom: l.bbox.y1, confidence: l.confidence }))));
     lines.sort((a, b) => a.top - b.top);
-    return toBlocks(ocrParagraphs(lines));
+    const paragraphs = ocrParagraphs(lines); // 잡음 줄을 뺀 뒤의 글이 원문
+    return { blocks: toBlocks(paragraphs), original: paragraphs.join('\n') };
   },
 };
 

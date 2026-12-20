@@ -12,7 +12,7 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 
 export class InputError extends Error {}
 
-export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress): Promise<{ blocks: Block[]; pages: number; usedOcr: boolean }> {
+export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress): Promise<{ blocks: Block[]; original: string; pages: number; usedOcr: boolean }> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = checkPdf(bytes);
   if (!check.ok) throw new InputError(PDF_MESSAGES[check.reason]);
@@ -26,6 +26,7 @@ export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress)
   }
 
   const blocks: Block[] = [];
+  const original: string[] = [];
   let usedOcr = false;
   for (let n = 1; n <= pdf.numPages; n++) {
     onProgress?.((n - 1) / pdf.numPages, `${n}/${pdf.numPages}쪽`);
@@ -37,6 +38,7 @@ export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress)
 
     if (paragraphs.join('').trim().length >= 20) {
       blocks.push(...toBlocks(paragraphs));
+      original.push(paragraphs.join('\n'));
     } else {
       // 글자가 거의 없다 = 스캔한 쪽 → 그림으로 그려서 엔진에 맡긴다
       usedOcr = true;
@@ -45,9 +47,11 @@ export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress)
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvas, viewport }).promise;
-      blocks.push(...(await engine.read(canvas)));
+      const r = await engine.read(canvas);
+      blocks.push(...r.blocks);
+      original.push(r.original);
     }
   }
   onProgress?.(1, '완료');
-  return { blocks, pages: pdf.numPages, usedOcr };
+  return { blocks, original: original.join('\n'), pages: pdf.numPages, usedOcr };
 }
