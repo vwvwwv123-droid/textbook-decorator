@@ -99,6 +99,9 @@ function assign(px: Float32Array, centers: RGB[], split: Split): Uint8Array {
   return out;
 }
 
+/** 덩어리 중 사진 가장자리 40칸 안에 있는 비율 */
+const rimShare = (s: Spot) => s.cells.filter((i) => { const x = i % PHOTO_W, y = (i / PHOTO_W) | 0; return Math.min(x, y, PHOTO_W - 1 - x, PHOTO_H - 1 - y) < 40; }).length / s.area;
+
 interface Spot { color: number; area: number; x0: number; y0: number; x1: number; y1: number; cells: number[] }
 /** 이어진 덩어리들. same: 두 칸을 한 덩어리로 볼지 */
 function spots(map: Uint8Array, w: number, h: number, same: (a: number, b: number) => boolean): Spot[] {
@@ -296,7 +299,8 @@ export function simplify(rgba: ArrayLike<number>): { map: Uint8Array | null; col
     const edge = s.x0 < 4 || s.y0 < 4 || s.x1 > PHOTO_W - 5 || s.y1 > PHOTO_H - 5;
     // 가장자리의 길고 얇은 띠는 덜 잘린 바닥이거나 테두리 장식이라 뺀다
     const strip = Math.min(w, h) < 9 || (edge && (Math.min(w, h) < 26 || (Math.min(w, h) < 50 && Math.max(w / PHOTO_W, h / PHOTO_H) > 0.6)));
-    const ring = w > PHOTO_W * 0.75 && h > PHOTO_H * 0.75 && solid < 0.16;
+    // 테두리 선, 또는 두 변에 걸쳐 ㄴ자로 남은 바닥: 자리는 넓은데 속이 비었다
+    const ring = (edge && solid < 0.3 && rimShare(s) > 0.5) || (w > PHOTO_W * 0.75 && h > PHOTO_H * 0.75 && solid < 0.16);
     const keep = s.area > Math.max(N * 0.003, biggest * 0.05) && !strip && !ring;
     if (!keep) for (const i of s.cells) map[i] = 0;
     return keep;

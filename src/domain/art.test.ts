@@ -22,6 +22,11 @@ describe('사진 → 단순한 그림', () => {
     expect(map[(ART / 2) * ART + ART / 2]).toBe(3);
     expect([map[0], map[ART - 1], map[ART * ART - 1]]).toEqual([0, 0, 0]);
   });
+  it('덜 잘린 책상이 ㄴ자로 남아도 그림에 넣지 않는다', () => {
+    const made = coverArt(photo((x, y) => (Math.hypot(x - 210, y - 330) < 90 ? [240, 50, 60] : y > 560 || (x < 8 && y > 380) ? [225, 220, 212] : [28, 54, 94])));
+    const map = unpackArt(made.art!);
+    expect(map.slice(ART * (ART - 20)).every((v) => v === 0)).toBe(true);
+  });
   it('글씨뿐인 표지는 그림을 만들지 않는다', () => {
     const made = coverArt(photo((x, y) => (y > 200 && y < 240 && x > 60 && x < 340 && x % 34 < 20 ? [30, 30, 30] : [250, 250, 250])));
     expect(made.art).toBeUndefined();
