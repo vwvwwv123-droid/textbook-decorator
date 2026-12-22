@@ -1,16 +1,26 @@
 // 책 표지 보여 주기 + 표지 만들기 (사진 → 네모 맞추기 → 후보·색 고르기)
-import { ART, colorChoices, COVER_STYLES, coverColors, cropArea, defaultCover, packArt, simplify, unpackArt, type Cover, type CoverStyle } from '../domain/cover';
+import { colorChoices, coverColors, cropArea, defaultCover, PHOTO_STYLES, SHAPE_STYLES, unpackArt, type Cover, type PhotoStyle, type ShapeStyle } from '../domain/cover';
+import { mainColors, packPrint, PRINT_H, PRINT_W, redraw, unpackPrint } from '../domain/print';
 import type { Doc } from '../domain/types';
 import { readCoverTitle } from '../engine/free';
-import { coverCanvas, shapeMap } from './coverArt';
+import { coverCanvas, shapeMap, type CoverDrawing } from './coverArt';
 import { h } from './dom';
 import { openSheet } from './sheet';
 
+/** 저장된 표지를 풀어, 디자인·색·제목만 바꿔 가며 그릴 수 있게 한다 */
+function painter(cover: Cover | undefined, shape: number): (c: { bg: string; pop: string; style?: string; title: string }) => CoverDrawing {
+  if (cover?.print) {
+    const print = { ...unpackPrint(cover.print), colors: cover.print.colors }, photo = cover.photo ?? cover;
+    return (c) => ({ bg: c.bg, pop: c.pop, title: c.title, print, photo, style: PHOTO_STYLES.some((s) => s.id === c.style) ? c.style as PhotoStyle : 'poster' });
+  }
+  const map = cover?.art ? unpackArt(cover.art) : shapeMap(shape);
+  return (c) => ({ bg: c.bg, pop: c.pop, title: c.title, map, style: SHAPE_STYLES.some((s) => s.id === c.style) ? c.style as ShapeStyle : 'flat' });
+}
+
 export function renderCover(title: string, id: string, cover: Cover | undefined, width = 440): HTMLElement {
   const base = defaultCover(id), color = cover ?? base;
-  const map = cover?.art ? unpackArt(cover.art) : shapeMap(base.shape);
   return h('span', { class: 'cover', style: `background:${coverColors(color)[0]}` },
-    coverCanvas({ bg: color.bg, pop: color.pop, style: cover?.style ?? 'flat', map, title }, width));
+    coverCanvas(painter(cover, base.shape)({ ...color, title }), width));
 }
 
 export interface CoverScreens {
@@ -59,20 +69,22 @@ function editor(doc: Doc, ui: CoverScreens) {
   }
 
   function pick(error?: string) {
-    const map = cover.art ? unpackArt(cover.art) : shapeMap(start.shape);
+    const paint = painter(cover, start.shape);
+    const choices = cover.print ? PHOTO_STYLES : SHAPE_STYLES;
+    if (!choices.some((s) => s.id === cover.style)) cover = { ...cover, style: choices[0].id };
     const colors = colorChoices(cover.photo);
     const preview = h('div', { class: 'cover-big', 'data-testid': 'cover-preview' });
     const styleName = h('b', {}), colorName = h('b', {});
-    const styles = COVER_STYLES.map((s) => ({ s, b: h('button', { role: 'radio', 'aria-label': s.name, onclick: () => { cover = { ...cover, style: s.id }; draw(); } }) }));
+    const styles = choices.map((s) => ({ s, b: h('button', { role: 'radio', 'aria-label': s.name, onclick: () => { cover = { ...cover, style: s.id }; draw(); } }) }));
     const chips = colors.map((p) => ({ p, b: h('button', { role: 'radio', 'aria-label': p.name, style: `--b:${p.bg};--p:${p.pop}`, onclick: () => setColor(p) }) }));
     const setColor = (c: { bg: string; pop: string }) => { cover = { ...cover, bg: c.bg, pop: c.pop }; drawAll(); };
-    const picture = (style: CoverStyle, width: number) => coverCanvas({ bg: cover.bg, pop: cover.pop, style, map, title: shown() }, width);
+    const picture = (style: string, width: number) => coverCanvas(paint({ bg: cover.bg, pop: cover.pop, style, title: shown() }), width);
 
     const draw = () => {
-      const style = cover.style ?? 'flat';
+      const style = cover.style!;
       preview.replaceChildren(h('span', { class: 'cover' }, picture(style, 600)));
       for (const { s, b } of styles) b.setAttribute('aria-checked', String(s.id === style));
-      styleName.textContent = COVER_STYLES.find((s) => s.id === style)!.name;
+      styleName.textContent = choices.find((s) => s.id === style)!.name;
       const chosen = colors.find((p) => p.bg === cover.bg && p.pop === cover.pop);
       for (const { p, b } of chips) b.setAttribute('aria-checked', String(p === chosen));
       own.classList.toggle('on', !chosen);
@@ -100,7 +112,7 @@ function editor(doc: Doc, ui: CoverScreens) {
         h('div', { class: 'cover-styles', role: 'radiogroup', 'aria-label': '디자인' }, ...styles.map((x) => x.b)),
         h('div', { class: 'pick-label' }, '색', colorName),
         h('div', { class: 'cover-colors', role: 'radiogroup', 'aria-label': '색' }, ...chips.map((x) => x.b), own),
-        h('button', { class: 'wide primary', onclick: () => void ui.save({ ...doc, title: shown(), cover: { ...cover, style: cover.style ?? 'flat' } }) }, '이 표지로 하기'))),
+        h('button', { class: 'wide primary', onclick: () => void ui.save({ ...doc, title: shown(), cover }) }, '이 표지로 하기'))),
     );
   }
 
@@ -112,7 +124,7 @@ function editor(doc: Doc, ui: CoverScreens) {
       return pick('이 사진은 열 수 없어요. 다른 사진을 넣어 주세요.');
     }
     let cx = 0.5, cy = 0.5, scale = 0.88;
-    const box = h('div', { class: 'crop-box' }, h('span', {}, '제목 자리'));
+    const box = h('div', { class: 'crop-box' });
     // 세로로 긴 사진도 아래 버튼이 보이게 화면 높이의 반쯤으로 줄인다
     const frame = h('div', { class: 'crop', 'data-testid': 'crop', style: `width:min(100%, ${(50 * photo.width) / photo.height}vh)` }, photo, box);
     const place = () => {
@@ -121,7 +133,7 @@ function editor(doc: Doc, ui: CoverScreens) {
       cx = (a.x + a.w / 2) / photo.width;
       cy = (a.y + a.h / 2) / photo.height;
       Object.assign(box.style, { left: `${(100 * a.x) / photo.width}%`, top: `${(100 * a.y) / photo.height}%`, width: `${(100 * a.w) / photo.width}%`, height: `${(100 * a.h) / photo.height}%` });
-      return a.art;
+      return a;
     };
     let last: { x: number; y: number } | null = null;
     frame.addEventListener('pointerdown', (e) => { last = { x: e.clientX, y: e.clientY }; frame.setPointerCapture(e.pointerId); });
@@ -150,9 +162,9 @@ function editor(doc: Doc, ui: CoverScreens) {
       make.textContent = '후보 만드는 중';
       await new Promise((r) => setTimeout(r, 30)); // 안내 글자가 먼저 보이게
       const a = place();
-      const made = simplify(pixels(photo, a.x, a.y, a.size));
-      const colors = { bg: made.bg, pop: made.pop };
-      cover = { ...colors, style: cover.style ?? 'flat', photo: colors, art: packArt(made.map) };
+      const made = redraw(pixels(photo, a));
+      const colors = mainColors(made.tone, made.colors);
+      cover = { ...colors, style: cover.style, photo: colors, print: packPrint(made) };
       pick();
     } }, '표지 후보 만들기');
 
@@ -177,15 +189,17 @@ async function loadPhoto(f: Blob): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-/** 고른 네모를 작게 줄였다 키워 잔글씨·무늬를 뭉갠다 (iOS는 canvas filter가 없어 이 방법을 쓴다) */
-function pixels(photo: HTMLCanvasElement, x: number, y: number, s: number): Uint8ClampedArray {
-  const step = (src: HTMLCanvasElement, sx: number, sy: number, ss: number, to: number) => {
-    const c = h('canvas', { width: String(to), height: String(to) });
-    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+/** 고른 네모를 다시 그릴 크기로 줄인다. 한 번에 많이 줄이면 거칠어져서 반씩 줄인다 */
+function pixels(photo: HTMLCanvasElement, a: { x: number; y: number; w: number; h: number }): Uint8ClampedArray {
+  let from = photo, { x, y, w, h: height } = a;
+  for (;;) {
+    const last = w <= PRINT_W * 2;
+    const toW = last ? PRINT_W : Math.round(w / 2), toH = last ? PRINT_H : Math.round(height / 2);
+    const c = h('canvas', { width: String(toW), height: String(toH) });
+    const ctx = c.getContext('2d', { willReadFrequently: last })!;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(src, sx, sy, ss, ss, 0, 0, to, to);
-    return c;
-  };
-  const half = step(photo, x, y, s, 240), small = step(step(half, 0, 0, 240, 120), 0, 0, 120, 60);
-  return step(small, 0, 0, 60, ART).getContext('2d')!.getImageData(0, 0, ART, ART).data;
+    ctx.drawImage(from, x, y, w, height, 0, 0, toW, toH);
+    if (last) return ctx.getImageData(0, 0, PRINT_W, PRINT_H).data;
+    [from, x, y, w, height] = [c, 0, 0, toW, toH];
+  }
 }

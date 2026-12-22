@@ -59,7 +59,7 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   expect(new Set(await designs.locator('canvas').evaluateAll((all) => all.map((c) => (c as HTMLCanvasElement).toDataURL()))).size).toBe(6);
   await expect(page.getByRole('button', { name: '이 표지로 하기' })).toBeInViewport({ ratio: 1 }); // 내리지 않아도 저장까지 보인다
   await shot(page, 'pick');
-  await page.getByRole('radio', { name: '둥근 창' }).click();
+  await page.getByRole('radio', { name: '액자' }).click();
 
   await page.getByRole('radio', { name: '토마토' }).click();
   await page.getByRole('button', { name: '이 표지로 하기' }).click();

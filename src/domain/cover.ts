@@ -1,11 +1,20 @@
-// 책 표지: 사진을 네 덩어리 색면으로 단순하게 바꾸고, 색 조합을 입힌다. 픽셀·색 계산만 한다.
-// 표지 사진은 저장하지 않는다 (N1). 단순하게 바꾼 색면 지도만 문서에 남긴다.
+// 책 표지의 디자인·색·제목 규칙. 사진을 다시 그리는 일은 print.ts가 한다.
+import type { Print } from './print';
 
-/** 색면 지도의 한 변 크기 */
+/** 기본 그림(색면 지도)의 한 변 크기 */
 export const ART = 360;
 
-/** 표지 후보. 같은 색면 지도를 서로 다르게 배치한다 */
-export const COVER_STYLES = [
+/** 표지 사진이 있을 때의 후보 */
+export const PHOTO_STYLES = [
+  { id: 'poster', name: '포스터' },
+  { id: 'line', name: '선 그림' },
+  { id: 'print', name: '망점 인쇄' },
+  { id: 'band', name: '띠지' },
+  { id: 'frame', name: '액자' },
+  { id: 'headline', name: '큰 제목' },
+] as const;
+/** 사진이 없을 때의 후보. 기본 그림을 서로 다르게 배치한다 */
+export const SHAPE_STYLES = [
   { id: 'flat', name: '색면' },
   { id: 'full', name: '꽉 찬 그림' },
   { id: 'window', name: '둥근 창' },
@@ -13,16 +22,18 @@ export const COVER_STYLES = [
   { id: 'dots', name: '망점' },
   { id: 'title', name: '큰 제목' },
 ] as const;
-export type CoverStyle = (typeof COVER_STYLES)[number]['id'];
+export type PhotoStyle = (typeof PHOTO_STYLES)[number]['id'];
+export type ShapeStyle = (typeof SHAPE_STYLES)[number]['id'];
 
 export interface Cover {
   /** 바탕색·포인트색 (#rrggbb). 글자색과 중간색은 바탕에서 계산한다 */
   bg: string;
   pop: string;
-  /** 색면 지도 (ART×ART, 칸마다 0 바탕·1 중간·2 글자색·3 포인트). 없으면 기본 그림 */
+  /** 다시 그린 표지 사진. 없으면 기본 그림 */
+  print?: Print;
+  /** 예전 방식(2026-12-23 이전)으로 만든 색면 지도 (ART×ART, 칸마다 0 바탕·1 중간·2 글자색·3 포인트) */
   art?: string;
-  /** 표지 디자인. 없으면 '색면' (디자인을 고를 수 있기 전에 만든 표지) */
-  style?: CoverStyle;
+  style?: PhotoStyle | ShapeStyle;
   /** 사진에서 뽑은 색. 나중에 "원본 색"으로 되돌릴 때 쓴다 */
   photo?: { bg: string; pop: string };
 }
@@ -99,80 +110,13 @@ export function titleLines(title: string): string[] {
 export const wordLines = (title: string): string[] => title.trim().split(/\s+/).flatMap((w) => w.match(/.{1,8}/gu) ?? []);
 
 /**
- * 사진 위의 네모. 책처럼 세로로 긴 5:7이고, 위 2/7은 제목 자리라 그림으로 쓰지 않는다.
+ * 사진 위의 네모. 책처럼 세로로 긴 5:7.
  * cx·cy는 가운데(0~1), scale은 사진에 들어가는 가장 큰 네모에 대한 비율.
  */
 export function cropArea(width: number, height: number, cx: number, cy: number, scale: number) {
   const h = scale * Math.min(height, width * 1.4), w = h / 1.4;
   const x = Math.max(0, Math.min(width - w, cx * width - w / 2)), y = Math.max(0, Math.min(height - h, cy * height - h / 2));
-  return { x, y, w, h, art: { x, y: y + h - w, size: w } };
-}
-
-const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => (a[0]! - b[0]!) ** 2 + (a[1]! - b[1]!) ** 2 + (a[2]! - b[2]!) ** 2;
-const nearest = (p: ArrayLike<number>, centers: RGB[]) => centers.reduce((m, c, i) => (dist(p, c) < dist(p, centers[m]!) ? i : m), 0);
-const saturation = (c: RGB) => Math.max(...c) - Math.min(...c);
-
-/** 표지 그림(ART×ART RGBA) → 색면 지도 + 사진 속 두 색 */
-export function simplify(rgba: ArrayLike<number>): { map: Uint8Array; bg: string; pop: string } {
-  const at = (x: number, y: number): RGB => { const k = (y * ART + x) * 4; return [rgba[k]!, rgba[k + 1]!, rgba[k + 2]!]; };
-  const pts: RGB[] = [];
-  for (let y = 3; y < ART; y += 6) for (let x = 3; x < ART; x += 6) pts.push(at(x, y));
-
-  // 비슷한 색끼리 네 덩어리로 묶기
-  const centers: RGB[] = [pts[0]!];
-  while (centers.length < 4) {
-    const gap = (p: RGB) => Math.min(...centers.map((c) => dist(p, c)));
-    centers.push(pts.reduce((m, p) => (gap(p) > gap(m) ? p : m)));
-  }
-  let count = [0, 0, 0, 0];
-  for (let round = 0; round < 12; round++) {
-    const sum = centers.map(() => [0, 0, 0]);
-    count = [0, 0, 0, 0];
-    for (const p of pts) {
-      const c = nearest(p, centers);
-      count[c]!++;
-      for (let i = 0; i < 3; i++) sum[c]![i]! += p[i]!;
-    }
-    sum.forEach((s, c) => { if (count[c]) centers[c] = s.map((v) => v / count[c]!) as RGB; });
-  }
-
-  // 위쪽 가장자리에 가장 많은 색 = 바탕 (제목 칸과 이어지게). 남은 색 중 또렷한 색 = 포인트
-  const top = [0, 0, 0, 0];
-  for (let x = 0; x < ART; x += 3) top[nearest(at(x, 3), centers)]!++;
-  const bg = top.indexOf(Math.max(...top));
-  const rest = [0, 1, 2, 3].filter((c) => c !== bg);
-  const strength = (c: number) => saturation(centers[c]!) * Math.sqrt(count[c]!);
-  const pop = rest.reduce((m, c) => (strength(c) > strength(m) ? c : m));
-  const [far, near] = rest.filter((c) => c !== pop).sort((a, b) => dist(centers[b]!, centers[bg]!) - dist(centers[a]!, centers[bg]!));
-  const role = [0, 0, 0, 0];
-  role[pop] = 3; role[far!] = 2; role[near!] = 1;
-
-  let map = new Uint8Array(ART * ART);
-  for (let y = 0; y < ART; y++) for (let x = 0; x < ART; x++) map[y * ART + x] = role[nearest(at(x, y), centers)]!;
-  // 색 경계에 생기는 얇은 띠를 주변에서 가장 많은 색으로 덮는다
-  for (let round = 0; round < 2; round++) map = smooth(map);
-
-  const vivid = (c: RGB) => { const m = (c[0] + c[1] + c[2]) / 3; return toHex(c.map((v) => m + (v - m) * 1.35) as RGB); };
-  return { map, bg: vivid(centers[bg]!), pop: vivid(centers[pop]!) };
-}
-
-function smooth(map: Uint8Array): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(map.length);
-  for (let y = 0; y < ART; y++)
-    for (let x = 0; x < ART; x++) {
-      const votes = [0, 0, 0, 0];
-      for (let v = y - 6; v <= y + 6; v++)
-        for (let u = x - 6; u <= x + 6; u++) if (u >= 0 && v >= 0 && u < ART && v < ART) votes[map[v * ART + u]!]!++;
-      out[y * ART + x] = votes.indexOf(Math.max(...votes));
-    }
-  return out;
-}
-
-/** 저장용: 네 칸을 1바이트에 담아 글자로 (약 43KB) */
-export function packArt(map: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < map.length; i += 4) s += String.fromCharCode(map[i]! | (map[i + 1]! << 2) | (map[i + 2]! << 4) | (map[i + 3]! << 6));
-  return btoa(s);
+  return { x, y, w, h };
 }
 
 export function unpackArt(art: string): Uint8Array {
