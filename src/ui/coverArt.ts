@@ -1,11 +1,12 @@
-// 표지 한 장을 캔버스에 그린다. 사진을 다시 그린 것(print)이 있으면 그것으로, 없으면 기본 그림(색면 지도)으로
-import { ART, contrast, coverColors, titleLines, wordLines, type PhotoStyle, type ShapeStyle } from '../domain/cover';
+// 표지 한 장을 캔버스에 그린다. 색면 그림(사진이나 제목에서 만든 것)을 배치하거나, 그림 없이 제목과 색만으로
+import { ART, contrast, coverColors, titleLines, wordLines, type Motif, type PhotoStyle, type PlainStyle, type ShapeStyle } from '../domain/cover';
 import { paperAndInk, PRINT_H, PRINT_W, tint, type PrintPixels } from '../domain/print';
 import { h } from './dom';
 
 const FONT = '"Black Han Sans", "Malgun Gothic", sans-serif';
 type Color = { bg: string; pop: string };
 interface ShapeDrawing extends Color { style: ShapeStyle; map: Uint8Array; title: string }
+interface PlainDrawing extends Color { style: PlainStyle; title: string }
 interface PhotoDrawing extends Color {
   style: PhotoStyle;
   title: string;
@@ -13,7 +14,7 @@ interface PhotoDrawing extends Color {
   /** 사진에서 뽑은 색. 고른 색과 같으면 원본 색 그대로 그린다 */
   photo: Color;
 }
-export type CoverDrawing = ShapeDrawing | PhotoDrawing;
+export type CoverDrawing = ShapeDrawing | PlainDrawing | PhotoDrawing;
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 const inkOn = (bg: string) => coverColors({ bg, pop: bg })[2];
@@ -49,9 +50,42 @@ function draw(canvas: HTMLCanvasElement, d: CoverDrawing): void {
   const g = canvas.getContext('2d')!;
   g.setTransform(canvas.width / 500, 0, 0, canvas.width / 500, 0, 0);
   g.imageSmoothingQuality = 'high';
-  if ('print' in d) drawPhoto(g, d); else drawShape(g, d);
+  if ('print' in d) drawPhoto(g, d); else if ('map' in d) drawShape(g, d); else drawPlain(g, d);
   g.fillStyle = '#0002'; // 책등 그늘
   g.fillRect(0, 0, 22, 700);
+}
+
+/** 그림 없는 표지: 제목이 주인공 */
+function drawPlain(g: CanvasRenderingContext2D, d: PlainDrawing): void {
+  const [bg, mid, ink, pop] = coverColors(d), lines = titleLines(d.title), second = contrast(bg, pop) > 1.25 ? pop : mid;
+  const fill = (color: string, x: number, y: number, w: number, height: number) => { g.fillStyle = color; g.fillRect(x, y, w, height); };
+  fill(bg, 0, 0, 500, 700);
+  if (d.style === 'half') {
+    fill(second, 0, 430, 500, 270);
+    write(g, lines, { x: 46, y: 50, w: 420, h: 340, max: 96 }, ink);
+  } else if (d.style === 'rule') {
+    fill(ink, 46, 56, 420, 5);
+    const y = 92 + write(g, lines, { x: 46, y: 88, w: 420, h: 420, max: 88 }, ink) + 26;
+    fill(ink, 46, y, 420, 5);
+    fill(second, 46, 600, 44, 44);
+  } else if (d.style === 'belt') {
+    const height = Math.min(380, lines.length * 84 + 80), y = 350 - height / 2;
+    fill(second, 0, y, 500, height);
+    write(g, lines, { x: 46, y: y + 40, w: 420, h: height - 80, max: 78 }, inkOn(second));
+  } else if (d.style === 'corner') {
+    g.fillStyle = second;
+    g.beginPath(); g.moveTo(500, 330); g.lineTo(500, 700); g.lineTo(130, 700); g.fill();
+    write(g, lines, { x: 46, y: 50, w: 420, h: 300, max: 92 }, ink);
+  } else if (d.style === 'label') {
+    fill(second, 0, 0, 500, 700);
+    const height = Math.min(420, lines.length * 74 + 96);
+    fill(bg, 62, 96, 380, height);
+    g.strokeStyle = ink; g.lineWidth = 4; g.strokeRect(76, 110, 352, height - 28);
+    write(g, lines, { x: 96, y: 144, w: 312, h: height - 96, max: 68 }, ink, true);
+  } else {
+    write(g, wordLines(d.title), { x: 40, y: 40, w: 430, h: 610, max: 190 }, ink);
+    fill(second, 22, 672, 478, 28);
+  }
 }
 
 function drawShape(g: CanvasRenderingContext2D, d: ShapeDrawing): void {
@@ -210,21 +244,44 @@ export function coverCanvas(d: CoverDrawing, width: number): HTMLCanvasElement {
   return canvas;
 }
 
-// ---- 표지 사진이 없는 책의 기본 그림: [번호(색면 지도와 같음), 길, 선 굵기]. 120×90 칸 ----
+// ---- 표지 사진이 없는 책의 그림: [번호(색면 지도와 같음), 길, 선 굵기]. 120×90 칸 ----
 const dot = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+const oval = (x: number, y: number, a: number, b: number) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`;
 const SHAPES: [number, string, number?][][] = [
   [[2, 'M4 72h19v16H4zM27 58h19v30H27zM50 42h19v46H50zM73 26h19v62H73z'], [3, 'M96 8h19v80H96z']],
   [[2, dot(60, 46, 42)], [3, 'M60 46V4a42 42 0 0 1 36 63z'], [0, dot(60, 46, 14)]],
   [[2, 'M18 20L60 46 102 16M60 46L28 76M60 46l38 28', 5], [3, dot(60, 46, 15)], [2, dot(18, 20, 10) + dot(102, 16, 10) + dot(28, 76, 10) + dot(98, 74, 10)]],
   [[2, 'M0 50q15-44 30 0t30 0 30 0 30 0v40H0z'], [3, dot(92, 18, 13)]],
 ];
-const made = new Map<number, Uint8Array>();
+const made = new Map<number | Motif, Uint8Array>();
 
-export function shapeMap(shape: number): Uint8Array {
+/** 제목에 맞춘 그림 (domain/cover.ts의 MOTIFS) */
+const MOTIF_SHAPES: Record<Motif, [number, string, number?][]> = {
+  chart: SHAPES[0]!,
+  network: SHAPES[2]!,
+  database: [[2, 'M22 14h76v66H22z' + oval(60, 80, 38, 10)], [0, 'M22 34h76v5H22zM22 56h76v5H22z'], [3, oval(60, 14, 38, 10)]],
+  code: [[2, 'M8 6h104v80H8z'], [3, 'M8 6h104v16H8z'], [0, 'M42 36L26 53 42 70M78 36L94 53 78 70M66 34L54 72', 6]],
+  speech: [[2, 'M6 6h72v46H34L20 66V52H6z'], [3, 'M46 34h68v40h-12v14L88 74H46z'], [0, 'M20 20h44v5H20z' + dot(64, 54, 4) + dot(80, 54, 4) + dot(96, 54, 4)]],
+  math: [[2, 'M6 86L56 6v80z'], [3, dot(86, 58, 28)], [0, 'M44 74h12v12H44z'], [1, 'M56 6h8v80h-8z']],
+  flask: [[2, 'M48 4h24v30l30 46q4 8-6 8H24q-10 0-6-8l30-46z'], [3, 'M34 60h52l14 22q2 4-4 4H24q-6 0-4-4z'], [0, dot(52, 72, 5) + dot(70, 68, 4)], [1, 'M42 2h36v7H42z']],
+  atom: [[2, oval(60, 46, 54, 19), 5], [2, 'M44 -1C60 8 88 50 76 90C60 84 32 42 44 -1z', 5], [2, 'M76 -1C60 8 32 50 44 90C60 84 88 42 76 -1z', 5], [3, dot(60, 45, 13)]],
+  leaf: [[2, 'M14 82C4 30 44 4 110 6C112 60 72 92 14 82z'], [3, dot(98, 76, 11)], [0, 'M10 88Q44 50 88 24M42 57L42 32M60 42L88 48', 5]],
+  heart: [[3, 'M60 88C10 54 4 32 18 14C32 -2 52 6 60 22C68 6 88 -2 102 14C116 32 110 54 60 88z'], [0, 'M8 46h32l9-18 14 34 9-16h40', 5]],
+  temple: [[3, 'M60 2L112 28H8z'], [2, 'M18 34h14v40H18zM42 34h14v40H42zM64 34h14v40H64zM88 34h14v40H88zM8 78h104v10H8z']],
+  globe: [[2, dot(60, 46, 42)], [0, oval(60, 46, 18, 42) + 'M18 46h84', 4], [3, dot(98, 14, 12)]],
+  music: [[2, 'M42 10L98 2v14L42 24z' + 'M38 10h7v62h-7zM92 2h7v62h-7z'], [3, oval(30, 74, 16, 12) + oval(84, 66, 16, 12)]],
+  design: [[2, 'M4 30h52v58H4z'], [3, dot(78, 32, 30)], [1, 'M88 44L116 88H60z']],
+  pot: [[2, 'M18 38h84v36q0 14-14 14H32q-14 0-14-14z'], [3, 'M12 26h96v9H12z' + dot(60, 19, 7)], [2, 'M4 46h12v9H4zM104 46h12v9h-12z']],
+  gear: [[2, dot(60, 46, 30)], [2, 'M60 2v88M16 46h88M29 15l62 62M91 15L29 77', 15], [3, dot(60, 46, 15)]],
+  book: [[2, 'M4 14Q34 4 57 18V86Q34 72 4 82zM116 14Q86 4 63 18V86Q86 72 116 82z'], [3, 'M84 4h16v44l-8-8-8 8z']],
+};
+
+/** motif가 있으면 제목에 맞춘 그림, 없으면 책마다 정해진 기본 무늬 */
+export function shapeMap(shape: number | Motif): Uint8Array {
   const known = made.get(shape);
   if (known) return known;
   const map = new Uint8Array(ART * ART);
-  for (const [role, path, line] of SHAPES[shape]!) {
+  for (const [role, path, line] of typeof shape === 'number' ? SHAPES[shape]! : MOTIF_SHAPES[shape]) {
     const g = h('canvas', { width: String(ART), height: String(ART) }).getContext('2d')!;
     g.setTransform(2.4, 0, 0, 2.4, 36, 74);
     if (line) { g.lineWidth = line; g.stroke(new Path2D(path)); } else g.fill(new Path2D(path));

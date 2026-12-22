@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ART, colorChoices, coverColors, cropArea, defaultCover, titleLines, unpackArt, wordLines } from './cover';
+import { ART, colorChoices, coverColors, cropArea, defaultCover, motifOf, picOf, stylesFor, titleLines, unpackArt, wordLines } from './cover';
 
 describe('표지 만들기', () => {
   it('예전에 만든 표지(색면 지도)도 꺼낼 수 있다', () => {
@@ -26,6 +26,19 @@ describe('표지 만들기', () => {
     const c = colorChoices({ bg: '#204060', pop: '#e06030' });
     expect(c).toHaveLength(11);
     expect(c[1]).toMatchObject({ bg: '#e06030', pop: '#204060' });
+  });
+  it('제목에 맞는 그림을 고르고, 맞는 말이 없으면 그림 없이', () => {
+    expect(motifOf('데이터 중심 애플리케이션 설계')).toBe('database');
+    expect(motifOf('Consistent Hashing')).toBe('network');
+    expect(motifOf('처음 배우는 영어 회화')).toBe('speech');
+    expect(motifOf('오늘의 메모')).toBeNull();
+    expect(picOf(undefined, '미적분 특강')).toBe('title');
+    expect(picOf(undefined, '오늘의 메모')).toBe('none');
+  });
+  it('전에 만든 표지는 그대로 보인다', () => {
+    expect(picOf({ bg: '#000000', pop: '#ffffff', art: 'x' }, '오늘의 메모')).toBe('photo');
+    const old = { bg: '#000000', pop: '#ffffff', print: { data: '', colors: [] } };
+    expect(stylesFor(old, picOf(old, '')).map((s) => s.id)).toContain('poster');
   });
   it('큰 제목 줄 나누기: 글자를 빼지 않는다', () => expect(wordLines('처음 만나는 아주아주아주아주긴제목').join('')).toBe('처음만나는아주아주아주아주긴제목'));
   it('기본 표지는 같은 문서면 늘 같다', () => expect(defaultCover('abc')).toEqual(defaultCover('abc')));

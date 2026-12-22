@@ -1,10 +1,10 @@
-// 책 표지의 디자인·색·제목 규칙. 사진을 다시 그리는 일은 print.ts가 한다.
+// 책 표지의 디자인·색·제목 규칙. 사진을 단순한 그림으로 바꾸는 일은 art.ts가 한다.
 import type { Print } from './print';
 
 /** 기본 그림(색면 지도)의 한 변 크기 */
 export const ART = 360;
 
-/** 표지 사진이 있을 때의 후보 */
+/** 2026-12-23에 잠깐 쓴 방식(print)으로 만든 표지의 디자인. 새로 만들지는 않는다 */
 export const PHOTO_STYLES = [
   { id: 'poster', name: '포스터' },
   { id: 'line', name: '선 그림' },
@@ -13,7 +13,7 @@ export const PHOTO_STYLES = [
   { id: 'frame', name: '액자' },
   { id: 'headline', name: '큰 제목' },
 ] as const;
-/** 사진이 없을 때의 후보. 기본 그림을 서로 다르게 배치한다 */
+/** 그림이 있는 표지. 그림 하나를 서로 다르게 배치한다 */
 export const SHAPE_STYLES = [
   { id: 'flat', name: '색면' },
   { id: 'full', name: '꽉 찬 그림' },
@@ -22,18 +22,32 @@ export const SHAPE_STYLES = [
   { id: 'dots', name: '망점' },
   { id: 'title', name: '큰 제목' },
 ] as const;
+/** 그림 없이 제목과 색만 쓰는 표지 */
+export const PLAIN_STYLES = [
+  { id: 'half', name: '두 색' },
+  { id: 'rule', name: '가는 선' },
+  { id: 'belt', name: '색 띠' },
+  { id: 'corner', name: '모서리' },
+  { id: 'label', name: '이름표' },
+  { id: 'big', name: '큰 글씨' },
+] as const;
+export type PlainStyle = (typeof PLAIN_STYLES)[number]['id'];
 export type PhotoStyle = (typeof PHOTO_STYLES)[number]['id'];
 export type ShapeStyle = (typeof SHAPE_STYLES)[number]['id'];
+
+export type Pic = 'photo' | 'title' | 'none';
 
 export interface Cover {
   /** 바탕색·포인트색 (#rrggbb). 글자색과 중간색은 바탕에서 계산한다 */
   bg: string;
   pop: string;
-  /** 다시 그린 표지 사진. 없으면 기본 그림 */
+  /** 무엇을 그릴지: 사진에서 만든 그림, 제목에 맞춘 그림, 그림 없음 */
+  pic?: Pic;
+  /** 2026-12-23에 잠깐 쓴 방식으로 다시 그린 사진. 이미 만든 표지를 보여 줄 때만 쓴다 */
   print?: Print;
-  /** 예전 방식(2026-12-23 이전)으로 만든 색면 지도 (ART×ART, 칸마다 0 바탕·1 중간·2 글자색·3 포인트) */
+  /** 사진에서 만든 색면 그림 (ART×ART, 칸마다 0 바탕·1 중간·2 글자색·3 포인트) */
   art?: string;
-  style?: PhotoStyle | ShapeStyle;
+  style?: PhotoStyle | ShapeStyle | PlainStyle;
   /** 사진에서 뽑은 색. 나중에 "원본 색"으로 되돌릴 때 쓴다 */
   photo?: { bg: string; pop: string };
 }
@@ -93,6 +107,40 @@ export function defaultCover(id: string): { bg: string; pop: string; shape: numb
   const p = PALETTES[n % PALETTES.length]!;
   return { bg: p.bg, pop: p.pop, shape: Math.floor(n / PALETTES.length) % 4 };
 }
+
+/** 제목에 들어 있는 말로 고르는 그림. 위에서부터 먼저 맞는 것을 쓴다 */
+const MOTIFS = [
+  ['database', /데이터\s*베이스|데이터\s*중심|sql|database|\bdb\b/i],
+  ['network', /네트워크|통신|분산|자료\s*구조|알고리즘|인공지능|머신러닝|딥러닝|해싱|network|algorithm|hashing|distributed/i],
+  ['code', /컴퓨터|프로그래밍|프로그램|코딩|코드|파이썬|자바|운영\s*체제|소프트웨어|개발자|리눅스|python|java|code|coding|programming|software|linux|system/i],
+  ['speech', /영어|영문법|회화|토익|토플|단어|어휘|국어|일본어|중국어|독일어|프랑스어|스페인어|한자|언어|말하기|english|toeic|toefl|grammar/i],
+  ['math', /수학|미적분|기하|대수|확률|math|calculus|algebra/i],
+  ['chart', /통계|경제|경영|회계|재무|투자|주식|마케팅|데이터|statistics|econom|business|data/i],
+  ['flask', /화학|실험|약학|chemistry/i],
+  ['atom', /물리|과학|양자|우주|천문|physics|science/i],
+  ['leaf', /생물|생명|식물|환경|생태|자연|농업|원예|biology|nature/i],
+  ['heart', /심리|의학|간호|건강|해부|생리학|상담|사랑|psychology|medical|health/i],
+  ['temple', /역사|한국사|세계사|철학|고대|문명|법학|헌법|민법|형법|행정|정치|history|philosophy|\blaw\b/i],
+  ['globe', /지리|여행|세계|지구|travel|world|geography/i],
+  ['music', /음악|피아노|기타\s*(연주|교본)|작곡|노래|화성학|music|piano/i],
+  ['design', /디자인|미술|그림|드로잉|색채|예술|사진|design|drawing|\bart\b/i],
+  ['pot', /요리|조리|제과|제빵|음식|식품|레시피|cook|recipe/i],
+  ['gear', /공학|기계|전기|전자|회로|자동차|건축|토목|engineering|machine/i],
+  ['book', /소설|문학|에세이|시집|글쓰기|독서|동화|novel|literature|writing/i],
+] as const;
+export type Motif = (typeof MOTIFS)[number][0];
+
+export const motifOf = (title: string): Motif | null => MOTIFS.find(([, word]) => word.test(title))?.[0] ?? null;
+
+/** 이 책의 표지에 무엇을 그릴지. 사진도 맞는 그림도 없으면 제목만 쓴다 */
+export function picOf(cover: Cover | undefined, title: string): Pic {
+  if (cover?.pic) return cover.pic;
+  if (cover?.print || cover?.art) return 'photo';
+  return cover || motifOf(title) ? 'title' : 'none'; // 전에 디자인만 고른 표지는 그림이 있었다
+}
+
+/** 고를 수 있는 디자인 */
+export const stylesFor = (cover: Cover | undefined, pic: Pic) => (pic === 'none' ? PLAIN_STYLES : pic === 'photo' && cover?.print ? PHOTO_STYLES : SHAPE_STYLES);
 
 /** 제목을 표지 폭에 맞게 줄로 나눈다. 글자는 빼거나 바꾸지 않는다 */
 export function titleLines(title: string): string[] {

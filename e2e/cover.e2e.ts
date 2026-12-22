@@ -59,7 +59,14 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   expect(new Set(await designs.locator('canvas').evaluateAll((all) => all.map((c) => (c as HTMLCanvasElement).toDataURL()))).size).toBe(6);
   await expect(page.getByRole('button', { name: '이 표지로 하기' })).toBeInViewport({ ratio: 1 }); // 내리지 않아도 저장까지 보인다
   await shot(page, 'pick');
-  await page.getByRole('radio', { name: '액자' }).click();
+  await page.getByRole('radio', { name: '둥근 창' }).click();
+  // 그림을 제목 그림이나 그림 없이로 바꿀 수 있고, 돌아오면 사진 그림이 그대로 있다
+  const pics = page.getByRole('radiogroup', { name: '그림' });
+  await expect(pics.getByRole('radio', { name: '사진 그림' })).toHaveAttribute('aria-checked', 'true');
+  await pics.getByRole('radio', { name: '그림 없이' }).click();
+  await expect(designs).toHaveCount(6);
+  await expect(page.getByRole('radio', { name: '이름표' })).toBeVisible();
+  await pics.getByRole('radio', { name: '사진 그림' }).click();
 
   await page.getByRole('radio', { name: '토마토' }).click();
   await page.getByRole('button', { name: '이 표지로 하기' }).click();
@@ -67,6 +74,7 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   await page.reload();
   const book = page.getByRole('button', { name: /처음 만나는 자료구조/ });
   await expect(book.locator('canvas')).toBeVisible();
+  await expect(book.locator('.book-title')).toHaveText('처음 만나는 자료구조'); // 책장에 제목도 보인다
   await expect(page.getByText('책을 길게 누르면')).toHaveCount(0);
   await shot(page, 'home');
   expect(await book.locator('.cover').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(240, 67, 43)');

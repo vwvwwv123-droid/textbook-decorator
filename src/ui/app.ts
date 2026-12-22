@@ -65,8 +65,8 @@ export async function showHome(message?: string) {
     message ? errorBox(message) : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, renderCover(d.title, d.id, d.cover)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(() => void showHome())))),
-      h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'cover-add' }, icon('plus'))),
+        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(() => void showHome())))),
+      h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'on-shelf' }, h('span', { class: 'cover-add' }, icon('plus')))),
     ),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
     docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지를 바꿀 수 있어요.') : null,

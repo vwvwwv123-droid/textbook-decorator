@@ -37,8 +37,10 @@ body.home-page { background:var(--home-bg); color:var(--home-ink); min-height:10
 .home-page .icon-btn { background:none; color:inherit; }
 .home-page .muted, .home-page .install .muted { color:inherit; }
 .shelves { --side:6px; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(150px,42vw),1fr)); row-gap:26px; margin:0 -16px 20px; padding:0 10px; overflow:clip; }
-.book { position:relative; border:0; padding:0 var(--side) 8px; background:none; color:inherit; }
-.book::after { content:''; position:absolute; left:-40px; bottom:0; width:120vw; height:8px; background:var(--home-shelf); }
+.book { position:relative; border:0; padding:0 var(--side); background:none; color:inherit; display:flex; flex-direction:column; text-align:left; }
+.on-shelf { display:block; position:relative; padding-bottom:8px; }
+.book-title { position:relative; margin-top:8px; font-size:15px; line-height:1.35; font-weight:600; color:var(--home-ink); overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+.on-shelf::after { content:''; position:absolute; left:-40px; bottom:0; width:120vw; height:8px; background:var(--home-shelf); }
 .book { touch-action:manipulation; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .book .cover { transition:transform .3s; transform-origin:bottom; }
 .book.held .cover { transform:scale(1.04); transition-delay:.15s; } /* 짧게 누를 때는 움직이지 않는다 */
@@ -105,9 +107,13 @@ body.home-page { background:var(--home-bg); color:var(--home-ink); min-height:10
 .cover { display:block; position:relative; overflow:hidden; aspect-ratio:5/7; }
 .cover canvas { display:block; width:100%; height:100%; }
 .cover-now { display:grid; grid-template-columns:74px 1fr; gap:14px; align-items:center; margin:6px 0 16px; }
-.cover-big { width:min(210px,56vw,27dvh); margin:0 auto 14px; }
+.cover-big { width:min(210px,56vw,24dvh); margin:0 auto 10px; }
 .link { border:0; background:none; padding:0 4px; min-height:44px; text-decoration:underline; text-underline-offset:4px; }
 .pick-label { display:flex; justify-content:space-between; font-size:14px; margin:10px 0 6px; }
+@media (max-width:699px) and (max-height:700px) { .cover-big { width:18dvh; } }
+.cover-pics { display:flex; gap:8px; }
+.cover-pics button { flex:1; min-height:38px; padding:4px; font-size:15px; }
+.cover-pics [aria-checked=true] { background:var(--ink); color:#fff; }
 .cover-styles, .cover-colors { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; }
 .cover-styles button, .cover-colors button { border:0; padding:0; min-width:0; }
 .cover-colors button { height:42px; border:1px solid #0003; background:linear-gradient(90deg, var(--b) 62%, var(--p) 62%) border-box; }
