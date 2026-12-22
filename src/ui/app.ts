@@ -75,7 +75,7 @@ function showPhotos(files: File[]) {
     h('header', {}, h('button', { onclick: () => { done(); showHome(); } }, '←'), h('h1', {}, '사진 확인')),
     h('div', { class: 'card' },
       h('label', { class: 'muted' }, '제목'), title,
-      h('p', { class: 'muted' }, '글자가 바로 서 있게 돌려 주세요. 넣은 순서가 쪽 순서예요.'),
+      h('p', { class: 'muted' }, '넣은 순서가 쪽 순서예요. 옆으로 누운 사진은 알아서 세우지만, 거꾸로면 돌려 주세요. 한 쪽씩, 밝은 곳에서 화면 가득 찍으면 글자를 더 잘 읽어요.'),
       thumbs,
       h('button', { class: 'primary', onclick: () => { done(); processPhotos(files, turns, title.value.trim() || '제목 없음'); } }, '글자 읽기 시작'),
     ),
