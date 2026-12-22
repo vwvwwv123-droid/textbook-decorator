@@ -4,12 +4,25 @@
 /** 색면 지도의 한 변 크기 */
 export const ART = 360;
 
+/** 표지 후보. 같은 색면 지도를 서로 다르게 배치한다 */
+export const COVER_STYLES = [
+  { id: 'flat', name: '색면' },
+  { id: 'full', name: '꽉 찬 그림' },
+  { id: 'window', name: '둥근 창' },
+  { id: 'pattern', name: '반복 무늬' },
+  { id: 'dots', name: '망점' },
+  { id: 'title', name: '큰 제목' },
+] as const;
+export type CoverStyle = (typeof COVER_STYLES)[number]['id'];
+
 export interface Cover {
   /** 바탕색·포인트색 (#rrggbb). 글자색과 중간색은 바탕에서 계산한다 */
   bg: string;
   pop: string;
   /** 색면 지도 (ART×ART, 칸마다 0 바탕·1 중간·2 글자색·3 포인트). 없으면 기본 그림 */
   art?: string;
+  /** 표지 디자인. 없으면 '색면' (디자인을 고를 수 있기 전에 만든 표지) */
+  style?: CoverStyle;
   /** 사진에서 뽑은 색. 나중에 "원본 색"으로 되돌릴 때 쓴다 */
   photo?: { bg: string; pop: string };
 }
@@ -41,6 +54,27 @@ export function coverColors(c: { bg: string; pop: string }): [string, string, st
   return [c.bg, toHex(bg.map((v, i) => v + (ink[i]! - v) * 0.42) as RGB), toHex(ink), c.pop];
 }
 
+const mix = (a: string, b: RGB, k: number) => toHex(rgb(a).map((v, i) => v + (b[i]! - v) * k) as RGB);
+
+/** 두 색의 밝기 차이 (1이면 같음) */
+export function contrast(a: string, b: string): number {
+  const x = luminance(rgb(a)), y = luminance(rgb(b));
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** 고를 수 있는 색: 사진에서 뽑은 색으로 만든 네 가지 + 준비된 조합 */
+export function colorChoices(photo?: { bg: string; pop: string }): { name: string; bg: string; pop: string }[] {
+  if (!photo) return [...PALETTES];
+  const { bg, pop } = photo;
+  return [
+    { name: '원본 색', bg, pop },
+    { name: '원본 바꿔서', bg: pop, pop: bg },
+    { name: '원본 연하게', bg: mix(bg, WHITE, 0.76), pop: bg },
+    { name: '원본 어둡게', bg: mix(bg, INK, 0.72), pop },
+    ...PALETTES,
+  ];
+}
+
 /** 표지를 안 만든 문서: 문서마다 늘 같은 색·그림이 나오게 id로 고른다 */
 export function defaultCover(id: string): { bg: string; pop: string; shape: number } {
   let n = 0;
@@ -59,6 +93,19 @@ export function titleLines(title: string): string[] {
     else lines.push(w);
   }
   return lines;
+}
+
+/** 큰 제목 디자인: 낱말마다 한 줄 */
+export const wordLines = (title: string): string[] => title.trim().split(/\s+/).flatMap((w) => w.match(/.{1,8}/gu) ?? []);
+
+/**
+ * 사진 위의 네모. 책처럼 세로로 긴 5:7이고, 위 2/7은 제목 자리라 그림으로 쓰지 않는다.
+ * cx·cy는 가운데(0~1), scale은 사진에 들어가는 가장 큰 네모에 대한 비율.
+ */
+export function cropArea(width: number, height: number, cx: number, cy: number, scale: number) {
+  const h = scale * Math.min(height, width * 1.4), w = h / 1.4;
+  const x = Math.max(0, Math.min(width - w, cx * width - w / 2)), y = Math.max(0, Math.min(height - h, cy * height - h / 2));
+  return { x, y, w, h, art: { x, y: y + h - w, size: w } };
 }
 
 const dist = (a: ArrayLike<number>, b: ArrayLike<number>) => (a[0]! - b[0]!) ** 2 + (a[1]! - b[1]!) ** 2 + (a[2]! - b[2]!) ** 2;

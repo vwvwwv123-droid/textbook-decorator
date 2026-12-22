@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>책꾸 표지 고르기 시안</title>
+<meta name="claude:search" content="책꾸 앱의 표지 만들기 시안. 책장에서 책을 길게 누르고, 표지 사진을 넣으면 디자인 후보 여섯 개가 만들어지고, 색을 골라 책장에 꽂는다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--k:#1d2126;--hb:#e2e8ec;--hs:#666d72}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#fff;color:var(--k);font:16px/1.6 'Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}:focus-visible{outline:3px solid #2447e6;outline-offset:2px}
+h1,h2,p{margin:0}main{max-width:1240px;margin:0 auto;padding:28px max(5vw,16px) 72px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.2;margin-bottom:6px}h2{font-size:24px;margin:52px 0 2px}
+.row{display:flex;flex-wrap:wrap;gap:36px 28px;margin-top:20px}figure{margin:0;width:min(340px,100%);scroll-margin:16px}figcaption{margin-top:12px}figcaption b{display:block;font-size:18px}
+.ph{height:690px;border:8px solid #101114;border-radius:38px;overflow:clip;position:relative;background:#fff;display:flex;flex-direction:column}
+canvas{display:block;width:100%}.cv{display:block;width:100%;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hd{display:flex;align-items:center;height:56px;padding:0 18px;flex:none}.hd b{font-size:18px;flex:1}.lnk{font-size:14px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+.go{display:block;width:100%;min-height:50px;background:var(--k);color:#fff;font-weight:700;flex:none}.go.o{background:#fff;color:var(--k);border:2px solid var(--k);font-weight:500}
+.home{background:var(--hb)}.home .hd{height:78px}.home .hd b{font:400 32px/1 'Black Han Sans',sans-serif}
+.sh{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end;padding:0 18px;border-bottom:7px solid var(--hs);margin-bottom:28px}.plus{aspect-ratio:5/7;border:2px dashed var(--hs);border-bottom:0;display:grid;place-items:center}.plus svg{width:44px;height:44px}
+#b1{transition:transform .35s}#b1.hold{transform:translateY(-8px) scale(1.03)}
+.dim{position:absolute;inset:0;background:#0006;z-index:1}.sheet{position:absolute;inset:auto 0 0;z-index:2;background:#fff;padding:16px 18px 22px;display:grid;gap:10px}.sheet>div{display:grid;grid-template-columns:74px 1fr 44px;gap:14px;align-items:center;margin-bottom:4px}.x{width:44px;height:44px;display:grid;place-items:center;align-self:start}
+[hidden]{display:none!important}
+.bd{flex:1;padding:0 18px 20px;display:flex;flex-direction:column;gap:12px}
+.shot{position:relative;overflow:hidden;touch-action:none;cursor:move;margin:0 auto;height:352px}.shot canvas{height:100%;width:auto}.box{position:absolute;border:3px solid #fff;box-shadow:0 0 0 2px #17181c,0 0 0 2000px #0006;pointer-events:none}
+.bd label{font-size:14px;display:block}.bd input[type=range]{width:100%;height:28px;accent-color:var(--k);display:block}.bd input[type=text]{width:100%;height:46px;border:1px solid #6b7178;padding:0 12px;font-size:16px;border-radius:0}
+.st{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.st button{display:block}.st [aria-checked=true],.gr [aria-checked=true] .im{outline:3px solid var(--k);outline-offset:2px}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;font-size:13px;line-height:1.5}.gr .im{display:block;margin-bottom:6px}.gr [aria-checked=true]{font-weight:700}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:auto}.pal button,.pal label{height:42px;border:1px solid #0003;position:relative;overflow:hidden;background:linear-gradient(90deg,var(--b) 62%,var(--p) 62%) border-box}.pal [aria-checked=true]{outline:3px solid var(--k);outline-offset:2px}
+.pal label{display:grid;place-items:center;background:#fff;font-size:13px;cursor:pointer;border-color:#6b7178}.pal input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.pal label:focus-within{outline:3px solid #2447e6}
+.cl{display:flex;justify-content:space-between;font-size:14px;line-height:1.4}.cl b{font-weight:700}
+.car{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -18px;padding:4px calc(50% - 80px) 0;scrollbar-width:none;border-bottom:7px solid var(--hs)}.car::-webkit-scrollbar{display:none}.car button{flex:0 0 196px;scroll-snap-align:center}
+.bk{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.bk button,.bk label{min-height:44px;padding:8px 14px;border:1px solid #6b7178;cursor:pointer;font-size:15px;position:relative}.bk [aria-pressed=true]{background:var(--k);color:#fff}.bk input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.bk label:focus-within{outline:3px solid #2447e6}
+</style></head><body><main>
+<h1>책꾸 표지 고르기 시안</h1>
+<p>표지 사진을 넣으면 디자인 후보 여섯 개를 만들고, 그중 하나와 색을 고릅니다. 모든 화면이 이어져 있어 직접 눌러 볼 수 있습니다.</p>
+<div class="bk" id="books"></div><p id="msg" role="status"></p>
+<h2>시작: 책장에서 표지 사진까지</h2>
+<div class="row">
+<figure id="f1"><div class="ph home"><div class="hd"><b>책꾸</b></div>
+<div class="sh"><button class="cv" id="b1" aria-label="첫 번째 책, 길게 누르면 표지 설정"></button><div class="cv" id="b2"></div></div><div class="sh"><div class="plus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></div></div>
+<div class="dim" hidden></div><div class="sheet" role="dialog" aria-label="표지 설정" hidden><div><span class="cv" id="bs"></span><b>표지 설정</b><button class="x" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><button class="go" data-to="f2">책 표지 찍기</button><button class="go o" data-to="f2">사진에서 고르기</button><button class="go o" data-to="fa">디자인과 색만 바꾸기</button></div></div>
+<figcaption><b>책 길게 누르기</b>왼쪽 책을 꾹 누르면 표지 설정이 올라옵니다.</figcaption></figure>
+<figure id="f2"><div class="ph"><div class="hd"><b>표지 찍기</b></div><div class="bd"><div class="shot"><canvas id="photo"></canvas><div class="box"></div></div><label>네모를 끌어 그림 부분에 맞춰 주세요<input type="range" id="size" min="25" max="100" value="62"></label><label>책 제목<input type="text" id="ttl" maxlength="30"></label><button class="go" data-to="fa" style="margin-top:auto">표지 후보 만들기</button></div></div>
+<figcaption><b>그림 부분 맞추기</b>네모를 옮기고 손을 떼면 아래 후보가 모두 다시 만들어집니다.</figcaption></figure>
+</div>
+<h2>후보 고르기: 세 가지 배치</h2><p>후보와 색은 같고, 보여 주는 방식만 다릅니다.</p>
+<div class="row">
+<figure id="fa"><div class="ph"><div class="hd"><b>표지 고르기</b><button class="lnk" data-to="f2">사진 바꾸기</button></div><div class="bd"><div class="cv" id="big" style="width:196px;margin:0 auto"></div><div class="cl"><span>디자인</span><b class="sn"></b></div><div class="st" role="radiogroup" aria-label="디자인"></div><div class="cl"><span>색</span><b class="pn"></b></div><div class="pal" style="margin-top:0"></div><button class="go" data-save style="margin-top:auto">이 표지로 하기</button></div></div>
+<figcaption><b>가: 크게 보고 고르기</b>고른 표지를 크게 보면서 디자인과 색을 바꿉니다.</figcaption></figure>
+<figure id="fb"><div class="ph"><div class="hd"><b>표지 고르기</b><button class="lnk" data-to="f2">사진 바꾸기</button></div><div class="bd"><div class="gr" role="radiogroup" aria-label="디자인"></div><div class="cl" style="margin-top:auto"><span>색</span><b class="pn"></b></div><div class="pal" style="margin-top:0"></div><button class="go" data-save style="margin-top:12px">이 표지로 하기</button></div></div>
+<figcaption><b>나: 한눈에 비교하기</b>후보 여섯 개를 나란히 놓고, 색을 누르면 모두 함께 바뀝니다.</figcaption></figure>
+<figure id="fc"><div class="ph" style="background:var(--hb)"><div class="hd"><b>표지 고르기</b><button class="lnk" data-to="f2">사진 바꾸기</button></div><div class="bd"><div class="car" tabindex="0" aria-label="디자인 넘겨 보기"></div><div class="cl"><span class="ix"></span><b class="sn"></b></div><div class="cl" style="margin-top:auto"><span>색</span><b class="pn"></b></div><div class="pal" style="margin-top:0"></div><button class="go" data-save style="margin-top:12px">이 표지로 하기</button></div></div>
+<figcaption><b>다: 책장에 꽂아 넘겨 보기</b>옆으로 넘기면 책장에 꽂힌 모습으로 하나씩 보입니다.</figcaption></figure>
+</div></main>
+<script>{
+// 책 표지: 사진을 네 덩어리 색면으로 단순하게 바꾸고, 색 조합을 입힌다. 픽셀·색 계산만 한다.
+// 표지 사진은 저장하지 않는다 (N1). 단순하게 바꾼 색면 지도만 문서에 남긴다.
+
+/** 색면 지도의 한 변 크기 */
+const ART = 360;
+
+                        
+                                                
+             
+              
+                                                              
+               
+                                         
+                                      
+ 
+
+const PALETTES                                                       = [
+  { name: '파랑', bg: '#2447e6', pop: '#ffdd33' },
+  { name: '토마토', bg: '#f0432b', pop: '#ffd0dd' },
+  { name: '노랑', bg: '#ffd21f', pop: '#f0432b' },
+  { name: '분홍', bg: '#ffb3cf', pop: '#2447e6' },
+  { name: '초록', bg: '#0f8a6d', pop: '#ffd21f' },
+  { name: '검정', bg: '#17181c', pop: '#ff7a45' },
+  { name: '하늘', bg: '#a9d8ff', pop: '#e8336d' },
+];
+
+                                    
+const rgb = (hex        )      => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))       ;
+const toHex = (c     ) => '#' + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+const WHITE      = [255, 255, 255], INK      = [23, 24, 28];
+
+function luminance(c     )         {
+  const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; })       ;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 색면 지도 번호 순서의 네 색: 바탕, 중간, 글자색, 포인트 */
+function coverColors(c                             )                                   {
+  const bg = rgb(c.bg);
+  const ink = 1.05 / (luminance(bg) + 0.05) > 3.4 ? WHITE : INK; // 큰 제목이 읽히는 쪽
+  return [c.bg, toHex(bg.map((v, i) => v + (ink[i]  - v) * 0.42)       ), toHex(ink), c.pop];
+}
+
+/** 표지를 안 만든 문서: 문서마다 늘 같은 색·그림이 나오게 id로 고른다 */
+function defaultCover(id        )                                             {
+  let n = 0;
+  for (const ch of id) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  const p = PALETTES[n % PALETTES.length] ;
+  return { bg: p.bg, pop: p.pop, shape: Math.floor(n / PALETTES.length) % 4 };
+}
+
+/** 제목을 표지 폭에 맞게 줄로 나눈다. 글자는 빼거나 바꾸지 않는다 */
+function titleLines(title        )           {
+  const words = title.trim().split(/\s+/).flatMap((w) => w.match(/.{1,10}/gu) ?? []);
+  const lines           = [];
+  for (const w of words) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && [...last, ...w].length < 7) lines[lines.length - 1] = last + ' ' + w;
+    else lines.push(w);
+  }
+  return lines;
+}
+
+const dist = (a                   , b                   ) => (a[0]  - b[0] ) ** 2 + (a[1]  - b[1] ) ** 2 + (a[2]  - b[2] ) ** 2;
+const nearest = (p                   , centers       ) => centers.reduce((m, c, i) => (dist(p, c) < dist(p, centers[m] ) ? i : m), 0);
+const saturation = (c     ) => Math.max(...c) - Math.min(...c);
+
+/** 표지 그림(ART×ART RGBA) → 색면 지도 + 사진 속 두 색 */
+function simplify(rgba                   )                                               {
+  const at = (x        , y        )      => { const k = (y * ART + x) * 4; return [rgba[k] , rgba[k + 1] , rgba[k + 2] ]; };
+  const pts        = [];
+  for (let y = 3; y < ART; y += 6) for (let x = 3; x < ART; x += 6) pts.push(at(x, y));
+
+  // 비슷한 색끼리 네 덩어리로 묶기
+  const centers        = [pts[0] ];
+  while (centers.length < 4) {
+    const gap = (p     ) => Math.min(...centers.map((c) => dist(p, c)));
+    centers.push(pts.reduce((m, p) => (gap(p) > gap(m) ? p : m)));
+  }
+  let count = [0, 0, 0, 0];
+  for (let round = 0; round < 12; round++) {
+    const sum = centers.map(() => [0, 0, 0]);
+    count = [0, 0, 0, 0];
+    for (const p of pts) {
+      const c = nearest(p, centers);
+      count[c] ++;
+      for (let i = 0; i < 3; i++) sum[c] [i]  += p[i] ;
+    }
+    sum.forEach((s, c) => { if (count[c]) centers[c] = s.map((v) => v / count[c] )       ; });
+  }
+
+  // 위쪽 가장자리에 가장 많은 색 = 바탕 (제목 칸과 이어지게). 남은 색 중 또렷한 색 = 포인트
+  const top = [0, 0, 0, 0];
+  for (let x = 0; x < ART; x += 3) top[nearest(at(x, 3), centers)] ++;
+  const bg = top.indexOf(Math.max(...top));
+  const rest = [0, 1, 2, 3].filter((c) => c !== bg);
+  const strength = (c        ) => saturation(centers[c] ) * Math.sqrt(count[c] );
+  const pop = rest.reduce((m, c) => (strength(c) > strength(m) ? c : m));
+  const [far, near] = rest.filter((c) => c !== pop).sort((a, b) => dist(centers[b] , centers[bg] ) - dist(centers[a] , centers[bg] ));
+  const role = [0, 0, 0, 0];
+  role[pop] = 3; role[far ] = 2; role[near ] = 1;
+
+  let map = new Uint8Array(ART * ART);
+  for (let y = 0; y < ART; y++) for (let x = 0; x < ART; x++) map[y * ART + x] = role[nearest(at(x, y), centers)] ;
+  // 색 경계에 생기는 얇은 띠를 주변에서 가장 많은 색으로 덮는다
+  for (let round = 0; round < 2; round++) map = smooth(map);
+
+  const vivid = (c     ) => { const m = (c[0] + c[1] + c[2]) / 3; return toHex(c.map((v) => m + (v - m) * 1.35)       ); };
+  return { map, bg: vivid(centers[bg] ), pop: vivid(centers[pop] ) };
+}
+
+function smooth(map            )                          {
+  const out = new Uint8Array(map.length);
+  for (let y = 0; y < ART; y++)
+    for (let x = 0; x < ART; x++) {
+      const votes = [0, 0, 0, 0];
+      for (let v = y - 6; v <= y + 6; v++)
+        for (let u = x - 6; u <= x + 6; u++) if (u >= 0 && v >= 0 && u < ART && v < ART) votes[map[v * ART + u] ] ++;
+      out[y * ART + x] = votes.indexOf(Math.max(...votes));
+    }
+  return out;
+}
+
+/** 저장용: 네 칸을 1바이트에 담아 글자로 (약 43KB) */
+function packArt(map            )         {
+  let s = '';
+  for (let i = 0; i < map.length; i += 4) s += String.fromCharCode(map[i]  | (map[i + 1]  << 2) | (map[i + 2]  << 4) | (map[i + 3]  << 6));
+  return btoa(s);
+}
+
+function unpackArt(art        )             {
+  const s = atob(art), map = new Uint8Array(s.length * 4);
+  for (let i = 0; i < s.length; i++) for (let j = 0; j < 4; j++) map[i * 4 + j] = (s.charCodeAt(i) >> (j * 2)) & 3;
+  return map;
+}
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],FF='"Black Han Sans","Malgun Gothic",sans-serif';
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const mix=(a,b,k)=>toHex(rgb(a).map((v,i)=>v+(rgb(b)[i]-v)*k));
+const contrast=(a,b)=>{const x=luminance(rgb(a)),y=luminance(rgb(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const inkOn=c=>coverColors({bg:c,pop:c})[2];
+// ---- 상태
+const NAMES=['색면','꽉 찬 그림','둥근 창','반복 무늬','망점','큰 제목'];
+let art=null,style=0,pal=null,pals=[],title='',saved=null,custom='#7a5cff';
+// ---- 표지 그림
+function paint(a,c,clear){const o=mk(ART,ART),g=o.getContext('2d'),im=g.createImageData(ART,ART),k=coverColors(c).map(rgb);a.forEach((r,i)=>{const p=k[r];im.data[i*4]=p[0];im.data[i*4+1]=p[1];im.data[i*4+2]=p[2];im.data[i*4+3]=clear&&!r?0:255});g.putImageData(im,0,0);return o}
+function text(g,t,x,y,w,h,max,col,center,words){const L=words?t.trim().split(/\s+/).flatMap(w=>w.match(/.{1,8}/gu)??[]):titleLines(t);g.font='100px '+FF;const wide=Math.max(1,...L.map(l=>g.measureText(l).width))/100;const s=Math.min(max,w/wide,h/(L.length*1.08));g.font=s+'px '+FF;g.fillStyle=col;g.textBaseline='alphabetic';g.textAlign=center?'center':'left';L.forEach((l,i)=>g.fillText(l,center?x+w/2:x,y+s*.88+i*s*1.08));return L.length*s*1.08}
+function cover(d,px=300){const el=mk(px,px*1.4),g=el.getContext('2d');g.scale(px/500,px/500);g.imageSmoothingQuality='high';const c=d.pal,[bg,mid,ink,pop]=coverColors(c),t=d.title;
+ const F=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};F(bg,0,0,500,700);
+ if(d.style==0){g.drawImage(paint(d.art,c),0,200,500,500);text(g,t,46,34,420,158,78,ink)}
+ if(d.style==1){g.drawImage(paint(d.art,c),-100,0,700,700);const n=titleLines(t).length,h=n*70+44;F(ink,0,700-h-46,500,h);text(g,t,46,700-h-24,420,h-44,66,inkOn(ink))}
+ if(d.style==2){const out=contrast(bg,pop)>1.25?pop:mid;F(out,0,0,500,700);g.save();g.beginPath();g.arc(255,452,205,0,7);g.clip();g.drawImage(paint(d.art,c),50,247,410,410);g.restore();text(g,t,46,36,420,180,74,inkOn(out))}
+ if(d.style==3){const swap=contrast(bg,pop)>1.25?{bg:pop,pop:bg}:{bg:mid,pop};const A=paint(d.art,c),B=paint(d.art,swap),z=500/3;for(let y=0;y<5;y++)for(let x=0;x<3;x++)g.drawImage((x+y)%2?B:A,x*z,y*z-30,z+.6,z+.6);const n=titleLines(t).length,h=n*62+56;F(ink,58,350-h/2,404,h);text(g,t,78,350-h/2+28,364,h-56,58,inkOn(ink),1)}
+ if(d.style==4){const q=30,z=500/q;for(let y=0;y<q;y++)for(let x=0;x<q;x++){let n=[0,0,0,0];for(let v=1;v<12;v+=3)for(let u=1;u<12;u+=3)n[d.art[(y*12+v)*ART+x*12+u]]++;const r=n.indexOf(Math.max(...n));g.fillStyle=r==3?pop:ink;g.beginPath();g.arc((x+.5)*z,200+(y+.5)*z,z*[.09,.27,.47,.47][r],0,7);g.fill()}text(g,t,46,34,420,158,78,ink)}
+ if(d.style==5){const h=text(g,t,40,34,430,390,150,ink,0,1);const y=Math.max(h+60,440),s=Math.min(230,660-y);F(contrast(bg,pop)>1.25?pop:mid,0,y,500,700-y);g.drawImage(paint(d.art,{...c}),500-s-36,y+(700-y-s)/2,s,s)}
+ F('#0002',0,0,22,700);el.setAttribute('aria-hidden','true');return el}
+const now=()=>({art,style,pal,title});
+// ---- 색
+function makePals(p){pals=[['원본 색',p.bg,p.pop],['원본 바꿔서',p.pop,p.bg],['원본 연하게',mix(p.bg,'#ffffff',.76),p.bg],['원본 어둡게',mix(p.bg,'#17181c',.72),p.pop],...PALETTES.map(x=>[x.name,x.bg,x.pop])].map(([name,bg,pop])=>({name,bg,pop}));pal=pals[0]}
+// ---- 그리기
+const names=()=>{$$('.sn').forEach(e=>e.textContent=NAMES[style]);$$('.pn').forEach(e=>e.textContent=pal.name);$('.ix').textContent='디자인 '+(style+1)+' / 6'};
+function drawPals(){$$('.pal').forEach(w=>{w.setAttribute('role','radiogroup');w.setAttribute('aria-label','색');w.replaceChildren(...pals.map(p=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-label',p.name);b.setAttribute('aria-checked',p.name==pal.name);b.style.cssText='--b:'+p.bg+';--p:'+p.pop;b.onclick=()=>{pal=p;all()};return b}));const l=document.createElement('label');l.innerHTML='직접<input type="color" aria-label="바탕색 직접 고르기">';const i=$('input',l);i.value=pal.bg;i.onchange=()=>{pal={name:'직접 고른 색',bg:i.value,pop:contrast(i.value,pal.pop)>1.4?pal.pop:inkOn(i.value)};all()};w.append(l)})}
+function opt(s,px,name){const b=document.createElement('button');b.className='cv';b.setAttribute('role','radio');b.setAttribute('aria-label',NAMES[s]);b.setAttribute('aria-checked',s==style);const c=cover({...now(),style:s},px);if(name){const im=document.createElement('span');im.className='im';im.append(c);b.append(im,NAMES[s])}else b.append(c);b.onclick=()=>pick(s);return b}
+function pick(s){style=s;$('#big').replaceChildren(cover(now(),420));for(const q of ['.st','.gr'])$$(q+' button').forEach((b,i)=>b.setAttribute('aria-checked',i==s));names();center()}
+let mute=0;const car=$('.car');
+function center(){const b=car.children[style];if(!b)return;const x=b.offsetLeft-(car.clientWidth-b.offsetWidth)/2;if(Math.abs(car.scrollLeft-x)>4){mute=Date.now()+500;car.scrollTo({left:x})}}
+let ct;car.onscroll=()=>{clearTimeout(ct);ct=setTimeout(()=>{if(Date.now()<mute)return;const m=car.scrollLeft+car.clientWidth/2,d=[...car.children].map(b=>Math.abs(b.offsetLeft+b.offsetWidth/2-m)),i=d.indexOf(Math.min(...d));if(i!=style)pick(i)},120)};
+function all(){drawPals();$('.st').replaceChildren(...NAMES.map((_,i)=>opt(i,110)));$('.gr').replaceChildren(...NAMES.map((_,i)=>opt(i,220,1)));const x=car.scrollLeft;car.replaceChildren(...NAMES.map((_,i)=>opt(i,400)));car.scrollLeft=x;pick(style)}
+function shelf(){for(const id of ['#b1','#bs'])$(id).replaceChildren(saved?cover(saved,340):plain('자료구조','#0f8a6d','#ffd21f'));$('#b2').replaceChildren(plain('영어 회화','#f0432b','#ffd0dd',1))}
+function plain(t,bg,pop,k){const c=mk(340,476),g=c.getContext('2d');g.scale(.68,.68);g.fillStyle=bg;g.fillRect(0,0,500,700);g.fillStyle='#fff';if(k){g.beginPath();g.arc(250,440,150,0,7);g.fill();g.fillStyle=pop;g.beginPath();g.moveTo(250,440);g.arc(250,440,150,-1.57,.6);g.fill();g.fillStyle=bg;g.beginPath();g.arc(250,440,52,0,7);g.fill()}else [90,150,210,290].forEach((h,i)=>{g.fillStyle=i==3?pop:'#fff';g.fillRect(60+i*98,610-h,80,h)});text(g,t,46,34,420,158,78,'#fff');g.fillStyle='#0002';g.fillRect(0,0,22,700);return c}
+// ---- 지어낸 예시 책 사진
+const BOOKS=[['처음 만나는 자료구조','#2f6f5e',(g)=>{g.strokeStyle='#f6ead0';g.lineWidth=11;const N=[[200,250],[110,350],[290,350],[60,450],[160,450],[290,450]];[[0,1],[0,2],[1,3],[1,4],[2,5]].forEach(([a,b])=>{g.beginPath();g.moveTo(...N[a]);g.lineTo(...N[b]);g.stroke()});N.forEach((p,i)=>{g.fillStyle=i==0||i==4?'#f2913d':'#f6ead0';g.beginPath();g.arc(p[0],p[1],i?31:42,0,7);g.fill()})}],
+['바다의 과학','#bfe0ea',(g)=>{g.fillStyle='#f3c64b';g.beginPath();g.arc(300,250,48,0,7);g.fill();g.fillStyle='#1f4f8b';g.beginPath();g.moveTo(50,390);g.bezierCurveTo(60,270,250,270,290,380);g.quadraticCurveTo(320,370,322,310);g.quadraticCurveTo(350,335,372,312);g.quadraticCurveTo(372,430,270,445);g.quadraticCurveTo(100,475,50,390);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(112,372,9,0,7);g.fill();g.fillStyle='#4f9fc4';g.beginPath();g.moveTo(0,470);for(let x=0;x<400;x+=80)g.quadraticCurveTo(x+40,430,x+80,470);g.lineTo(400,560);g.lineTo(0,560);g.fill()}],
+['집밥 한 그릇','#e8d9c0',(g)=>{g.fillStyle='#c0392b';g.beginPath();g.moveTo(60,360);g.lineTo(340,360);g.bezierCurveTo(330,500,270,510,200,510);g.bezierCurveTo(130,510,70,500,60,360);g.fill();g.fillStyle='#fffaf0';g.beginPath();g.ellipse(200,355,132,62,0,Math.PI,0);g.fill();g.fillStyle='#4c8b45';[[150,320],[205,306],[250,328]].forEach(p=>{g.beginPath();g.ellipse(p[0],p[1],22,11,.5,0,7);g.fill()});g.strokeStyle='#5b3a24';g.lineWidth=11;g.beginPath();g.moveTo(255,330);g.lineTo(365,215);g.moveTo(275,340);g.lineTo(385,240);g.stroke()}]];
+const photo=$('#photo'),px=photo.getContext('2d',{willReadFrequently:true});let cx=.5,cy=.56,own=0,book=0;
+function sample(i){book=i;const [t,bg,draw]=BOOKS[i];photo.width=600;photo.height=780;let g=px.createLinearGradient(0,0,600,780);g.addColorStop(0,'#b9a48c');g.addColorStop(1,'#8d7760');px.fillStyle=g;px.fillRect(0,0,600,780);px.save();px.translate(300,395);px.rotate(-.025);px.translate(-240,-336);px.shadowColor='#0008';px.shadowBlur=26;px.shadowOffsetY=12;px.fillStyle=bg;px.fillRect(0,0,480,672);px.shadowColor='transparent';px.beginPath();px.rect(0,0,480,672);px.clip();px.scale(1.2,1.2);draw(px);px.fillStyle=inkOn(bg);px.font='46px '+FF;px.textAlign='left';px.textBaseline='alphabetic';titleLines(t).forEach((l,k)=>px.fillText(l,28,66+k*52));g=px.createLinearGradient(0,0,400,560);g.addColorStop(0,'#ffffff30');g.addColorStop(1,'#00000030');px.fillStyle=g;px.fillRect(0,0,400,560);px.restore();own=0;cx=.5;cy=.58;$('#size').value=72;title=$('#ttl').value=t}
+function area(){const s=$('#size').value/100*Math.min(photo.width,photo.height),x=Math.max(0,Math.min(photo.width-s,cx*photo.width-s/2)),y=Math.max(0,Math.min(photo.height-s,cy*photo.height-s/2));Object.assign($('.box').style,{left:100*x/photo.width+'%',top:100*y/photo.height+'%',width:100*s/photo.width+'%',height:100*s/photo.height+'%'});return[x,y,s]}
+function analyse(){const [x,y,s]=area(),st=(src,a,b,c,to)=>{const o=mk(to,to),g=o.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(src,a,b,c,c,0,0,to,to);return o};const sm=st(st(st(photo,x,y,s,240),0,0,240,120),0,0,120,60);const r=simplify(st(sm,0,0,60,ART).getContext('2d').getImageData(0,0,ART,ART).data);art=r.map;makePals(r);all()}
+const shot=$('.shot');let drag=0;const mv=e=>{const r=shot.getBoundingClientRect();cx=(e.clientX-r.left)/r.width;cy=(e.clientY-r.top)/r.height;area()};
+shot.onpointerdown=e=>{drag=1;shot.setPointerCapture(e.pointerId);mv(e)};shot.onpointermove=e=>{if(drag)mv(e)};shot.onpointerup=()=>{if(drag){drag=0;analyse()}};shot.onpointercancel=()=>{drag=0;analyse()};
+$('#size').oninput=area;$('#size').onchange=analyse;
+$('#ttl').oninput=async e=>{title=e.target.value.trim()||' ';try{await document.fonts.load('40px "Black Han Sans"',title)}catch{}all()};
+// ---- 예시 책 고르기
+const bk=$('#books');const marks=()=>$$('button',bk).forEach((b,i)=>b.setAttribute('aria-pressed',!own&&i==book));
+BOOKS.forEach((b,i)=>{const e=document.createElement('button');e.textContent=b[0];e.onclick=()=>{sample(i);marks();analyse();$('#msg').textContent=''};bk.append(e)});
+const fl=document.createElement('label');fl.innerHTML='내 책 사진 넣기<input type="file" accept="image/*" id="file" aria-label="내 책 사진 넣기">';bk.append(fl);
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height));photo.width=b.width*k;photo.height=b.height*k;px.drawImage(b,0,0,photo.width,photo.height);own=1;cx=.5;cy=.55;$('#size').value=72;title=$('#ttl').value='내 책 제목';await document.fonts.load('40px "Black Han Sans"',title).catch(()=>{});marks();analyse();$('#msg').textContent='사진은 이 기기 안에서만 쓰고 어디에도 보내지 않습니다. 제목은 직접 적어 주세요.'}catch{$('#msg').textContent='이 사진은 열 수 없습니다. 다른 사진을 넣어 주세요.'}e.target.value=''};
+// ---- 이동·길게 누르기
+const go=id=>$('#'+id).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+const sheet=o=>{$('.sheet').hidden=$('.dim').hidden=!o;$('#b1').classList.remove('hold');if(o)$('.sheet .go').focus({preventScroll:true})};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-to]');if(t){sheet(0);go(t.dataset.to)}if(e.target.closest('[data-save]')){saved={...now()};shelf();go('f1')}});
+$('.x').onclick=()=>sheet(0);$('.dim').onclick=()=>sheet(0);
+const b1=$('#b1');let lt,sx,sy;b1.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;b1.classList.add('hold');lt=setTimeout(()=>sheet(1),500)};const no=()=>{clearTimeout(lt);b1.classList.remove('hold')};b1.onpointerup=b1.onpointercancel=b1.onpointerleave=no;b1.onpointermove=e=>{if(Math.hypot(e.clientX-sx,e.clientY-sy)>10)no()};b1.oncontextmenu=e=>{e.preventDefault();sheet(1)};b1.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();sheet(1)}};
+document.addEventListener('keydown',e=>{if(e.key=='Escape')sheet(0)});
+const start=()=>{if(own)return;sample(book);marks();shelf();analyse()};start();
+Promise.all(['처음 만나는 자료구조','바다의 과학 집밥 한 그릇','영어 회화 내 책 제목'].map(t=>document.fonts.load('40px "Black Han Sans"',t))).then(start,()=>{});
+}</script></body></html>

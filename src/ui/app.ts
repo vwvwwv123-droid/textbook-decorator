@@ -8,7 +8,7 @@ import { InputError } from '../input/error';
 import { readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
-import { renderCover, showCoverEditor } from './cover';
+import { openCoverSheet, renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
 import { icon } from './icons';
 import { installBox } from './install';
@@ -65,10 +65,11 @@ export async function showHome(message?: string) {
     message ? errorBox(message) : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}`, onclick: () => openDoc(d.id) }, renderCover(d.title, d.id, d.cover, lengthLabel(d)))),
+        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, renderCover(d.title, d.id, d.cover)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(() => void showHome())))),
       h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'cover-add' }, icon('plus'))),
     ),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
+    docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지를 바꿀 수 있어요.') : null,
     installBox(),
   );
 }
@@ -262,10 +263,32 @@ async function openDoc(id: string) {
   });
 }
 
+/** 책장의 책: 누르면 열고, 길게 누르면 표지 설정 */
+function holdable(book: HTMLElement, open: () => void, hold: () => void) {
+  let timer = 0, held = false, x = 0, y = 0;
+  const stop = () => { clearTimeout(timer); book.classList.remove('held'); };
+  const fire = () => { stop(); if (held) return; held = true; hold(); };
+  book.addEventListener('pointerdown', (e) => {
+    held = false;
+    if (e.button) return;
+    [x, y] = [e.clientX, e.clientY];
+    book.classList.add('held');
+    timer = window.setTimeout(fire, 500);
+  });
+  book.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  for (const end of ['pointerup', 'pointercancel', 'pointerleave']) book.addEventListener(end, stop);
+  // 안드로이드의 길게 누르기, 마우스 오른쪽 버튼, 키보드 메뉴 키
+  book.addEventListener('contextmenu', (e) => { e.preventDefault(); fire(); });
+  book.addEventListener('click', () => { const was = held; held = false; if (!was) open(); });
+  return book;
+}
+
+const coverScreens = (cancel: () => void) => ({ screen, backButton, save: async (next: Doc) => { await saveDoc(next); await showHome(); }, cancel });
+
 async function editCover(id: string) {
   const doc = await getDoc(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
-  showCoverEditor(doc, { screen, backButton, save: async (next) => { await saveDoc(next); await showHome(); }, cancel: () => void openDoc(id) });
+  showCoverEditor(doc, coverScreens(() => void openDoc(id)));
 }
 
 // ---- 꾸며서 인쇄 ----
