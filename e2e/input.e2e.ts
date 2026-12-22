@@ -18,5 +18,5 @@ test('보호(DRM·암호) PDF는 거절 (F3)', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('pdf-input').setInputFiles({ name: 'locked.pdf', mimeType: 'application/pdf', buffer: makePdf(['secret'], { encrypt: true }) });
   await expect(page.getByRole('alert')).toContainText('보호된(DRM·암호) 파일이라 처리할 수 없어요');
-  await expect(page.getByText('아직 넣은 교재가 없어요.')).toBeVisible();
+  await expect(page.getByText('아직 넣은 교재가 없어요')).toBeVisible();
 });

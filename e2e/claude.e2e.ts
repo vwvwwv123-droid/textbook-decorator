@@ -52,7 +52,7 @@ test('유료 엔진: 설정 → 사진 → 칸·해설·원문 대조·비용 (M
   expect(body!['model']).toBe('claude-sonnet-5-5');
   expect(body!['fallbacks']).toBe('default');
 
-  await page.getByRole('button', { name: '←' }).click();
+  await page.getByRole('button', { name: '뒤로' }).click();
   await page.getByRole('button', { name: '설정' }).click();
   await expect(page.getByTestId('total-cost')).toContainText('1쪽');
 });

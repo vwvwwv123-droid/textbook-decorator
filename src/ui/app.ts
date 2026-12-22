@@ -6,7 +6,10 @@ import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
 import { InputError, readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
+import { renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
+import { icon } from './icons';
+import { installBox } from './install';
 import { renderBlocks, shownText } from './render';
 import { verify } from '../domain/verify';
 import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
@@ -24,6 +27,10 @@ function errorBox(msg: string) {
   return h('div', { class: 'error', role: 'alert' }, msg);
 }
 
+function backButton(onclick: () => void) {
+  return h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick }, icon('back'));
+}
+
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -38,24 +45,20 @@ export async function showHome(message?: string) {
   const engine = getEngine(engineName());
 
   screen(
-    h('header', {}, h('h1', {}, '📚 교재꾸미기'), h('button', { onclick: () => showSettings(), 'aria-label': '설정' }, '⚙')),
+    h('header', { class: 'home' }, h('h1', {}, '내 책장'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
     message ? errorBox(message) : null,
-    h('div', { class: 'card' },
-      h('div', { class: 'row' },
-        h('button', { class: 'primary', onclick: () => photoInput.click() }, '📷 사진 넣기'),
-        h('button', { class: 'primary', onclick: () => pdfInput.click() }, '📄 PDF 넣기'),
-      ),
-      h('p', { class: 'muted' }, `엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
-      photoInput, pdfInput,
-    ),
-    engine.name === 'free' ? h('div', { class: 'warn' }, '⚠ 개발용 무료 엔진이에요. 출시 전에는 유료 엔진(Claude API)으로 반드시 바꿔야 해요.') : null,
-    h('div', { class: 'doclist' },
-      docs.length === 0 ? h('p', { class: 'muted' }, '아직 넣은 교재가 없어요.') : null,
+    docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 아래에서 사진이나 PDF를 넣으면 책장에 꽂혀요.') : null,
+    h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        h('button', { class: 'item', onclick: () => showDoc(d.id) },
-          h('b', {}, d.title), h('br'),
-          h('span', { class: 'muted' }, `${d.source === 'pdf' ? 'PDF' : '사진'} ${d.pages}쪽 · ${d.createdAt.slice(0, 10)}`))),
+        h('button', { class: 'book', 'aria-label': `${d.title}, ${d.pages}쪽`, onclick: () => showDoc(d.id) }, renderCover(d.title, d.id, d.cover, `${d.pages}쪽`))),
     ),
+    installBox(),
+    h('p', { class: 'muted' }, `엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
+    engine.name === 'free' ? h('p', { class: 'muted' }, '개발용 무료 엔진이에요. 출시 전에는 유료 엔진(Claude API)으로 반드시 바꿔야 해요.') : null,
+    photoInput, pdfInput,
+    h('nav', { class: 'tabbar', 'aria-label': '교재 넣기' },
+      h('button', { onclick: () => photoInput.click() }, icon('camera'), '사진 넣기'),
+      h('button', { onclick: () => pdfInput.click() }, icon('pdf'), 'PDF 넣기')),
   );
 }
 
@@ -72,7 +75,7 @@ function showPhotos(files: File[]) {
     }));
   const done = () => urls.forEach((u) => URL.revokeObjectURL(u));
   screen(
-    h('header', {}, h('button', { onclick: () => { done(); showHome(); } }, '←'), h('h1', {}, '사진 확인')),
+    h('header', {}, backButton(() => { done(); showHome(); }), h('h1', {}, '사진 확인')),
     h('div', { class: 'card' },
       h('label', { class: 'muted' }, '제목'), title,
       h('p', { class: 'muted' }, '넣은 순서가 쪽 순서예요. 옆으로 누운 사진은 알아서 세우지만, 거꾸로면 돌려 주세요. 한 쪽씩, 밝은 곳에서 화면 가득 찍으면 글자를 더 잘 읽어요.'),
@@ -153,7 +156,7 @@ async function showSettings() {
   const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
 
   screen(
-    h('header', {}, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, '설정')),
+    h('header', {}, backButton(() => showHome()), h('h1', {}, '설정')),
     h('div', { class: 'card' },
       h('b', {}, '워터마크 이름'),
       h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
@@ -188,7 +191,7 @@ async function showDoc(id: string, a4 = false) {
   const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
   const setTheme = async (t: ThemeId) => { await saveDoc({ ...doc, theme: t }); showDoc(id, a4); };
   screen(
-    h('header', { class: 'no-print' }, h('button', { onclick: () => showHome() }, '←'), h('h1', {}, doc.title)),
+    h('header', { class: 'no-print' }, backButton(() => showHome()), h('h1', {}, doc.title)),
     h('div', { class: 'no-print toolbar' },
       h('div', { class: 'row', role: 'radiogroup', 'aria-label': '테마' },
         ...THEMES.map((t) => h('button', { role: 'radio', 'aria-checked': String(t.id === theme), class: t.id === theme ? 'chip on' : 'chip', onclick: () => setTheme(t.id),
@@ -196,6 +199,11 @@ async function showDoc(id: string, a4 = false) {
       h('div', { class: 'row' },
         h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '📱 화면 보기' : '📄 A4 보기'),
         h('button', { class: 'chip', onclick: () => print() }, '🖨 인쇄'),
+        h('button', { class: 'chip', onclick: () => showCoverEditor(doc, {
+          screen,
+          save: async (next) => { await saveDoc(next); await showHome(); },
+          cancel: () => void showDoc(id, a4),
+        }) }, doc.cover ? '표지 바꾸기' : '표지 만들기'),
         h('span', { class: 'muted', 'data-testid': 'doc-meta' }, `${doc.engine === 'claude' ? '유료 엔진 (Claude)' : '무료 엔진 (Tesseract)'} · ${doc.pages}쪽${doc.usage?.length ? ' · 비용 ' + formatCost(sumUsd(doc.usage), krwPerUsd()) : ''}`))),
     verifyBox(doc.originalText, shownText(page)),
     sheet,

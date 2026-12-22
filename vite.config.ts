@@ -9,19 +9,23 @@ export default defineConfig({
       manifest: {
         name: '교재꾸미기',
         short_name: '교재꾸미기',
+        description: '교재 사진과 PDF를 읽기 좋게 꾸며 책장에 꽂아 두는 앱',
         lang: 'ko',
         start_url: '.',
         display: 'standalone',
-        background_color: '#fffaf3',
-        theme_color: '#e4572e',
+        background_color: '#ffffff',
+        theme_color: '#ffffff',
         // 안드로이드 설치용 PNG(192·512)와 SVG
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {
+        // 제목 글꼴은 조각이 많아 미리 받지 않고, 쓰인 조각만 저장해 오프라인에서도 보이게 한다
+        runtimeCaching: [{ urlPattern: /\.woff2$/, handler: 'CacheFirst', options: { cacheName: 'fonts' } }],
         globPatterns: ['**/*.{js,mjs,css,html,svg,png}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // pdf.js 작업 파일이 커서
       },

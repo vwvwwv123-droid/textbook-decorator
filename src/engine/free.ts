@@ -87,6 +87,17 @@ async function uprightTurn(g: Gray, w: Worker): Promise<1 | 3> {
   return one > three ? 1 : 3;
 }
 
+/** 책 표지 사진에서 제목 읽기: 가장 큰 글씨 줄들. 못 읽으면 빈 글자.
+ *  본문용 보정(enhance)은 큰 덩어리를 지워 표지의 큰 제목까지 없애므로 쓰지 않는다 */
+export async function readCoverTitle(photo: HTMLCanvasElement): Promise<string> {
+  const { korean } = await getWorkers();
+  const lines = (await readLines(korean, toCanvas(await grayOf(photo))))
+    .map((l) => ({ text: cleanOcr(l.text.trim()), height: l.bbox.y1 - l.bbox.y0, top: l.bbox.y0, confidence: l.confidence }))
+    .filter((l) => l.confidence >= 60 && (l.text.match(/[가-힣]/g) ?? []).length >= 2);
+  const biggest = Math.max(0, ...lines.map((l) => l.height));
+  return lines.filter((l) => l.height >= biggest * 0.7).sort((a, b) => a.top - b.top).slice(0, 3).map((l) => l.text).join(' ');
+}
+
 async function grayOf(page: PageImage): Promise<Gray> {
   const src = page instanceof Blob ? await createImageBitmap(page) : page;
   const scale = Math.min(1, PHOTO_LONG_SIDE / Math.max(src.width, src.height));

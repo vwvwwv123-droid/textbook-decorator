@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>교재꾸미기 2차 시안</title>
+<meta name="claude:search" content="교재꾸미기 앱의 두 번째 디자인 시안. 교재 읽기 화면 세 가지를 폰에서 직접 넘겨 보며 비교하고, 책 표지 사진을 넣어 단순한 색면 표지로 바꾸고 색 조합을 고르는 시제품.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light;--bg:#2447e6;--fg:#fff;--pop:#ffdd33;--mid:#7389ef;--tint:#e9edff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#eceef1;color:#17181c;font:16px/1.6 'Noto Sans KR','Malgun Gothic',sans-serif;overflow-x:clip;word-break:keep-all}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid #17181c;outline-offset:3px}
+h1,h2,h3,p,pre{margin:0}h1,h2,.k{font-family:'Black Han Sans',sans-serif;font-weight:400;line-height:1.12}
+.g{padding-inline:max(5vw,16px)}
+header{background:#fff;padding-block:28px 22px}h1{font-size:clamp(30px,4vw,42px)}
+section{padding-block:36px 30px}section h2{font-size:clamp(26px,3.500vw,36px);margin-bottom:6px}
+.row{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding-block:20px;scroll-padding-inline:max(5vw,16px)}
+figure{margin:0;flex:none;width:min(340px,84vw);scroll-snap-align:start}
+figcaption{margin-top:12px}figcaption b{display:block;font-size:18px}
+.ph{height:690px;border-radius:38px;overflow:hidden;position:relative;border:8px solid #101114;background:#fff;display:flex;flex-direction:column}
+.sc{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.ib{width:44px;height:44px;display:grid;place-items:center;flex:none}
+.hd{display:flex;align-items:center;gap:4px;padding:12px 10px 8px 6px}.hd b{flex:1}
+.bar{display:flex;justify-content:space-around;border-top:1px solid #dcdfe4;padding:8px 6px 14px;font-size:13px;background:#fff}
+.bar button{display:grid;justify-items:center;gap:2px;min-width:58px;min-height:44px}
+pre{font:13.500px/1.7 Consolas,monospace;background:#f3f4f7;padding:12px 14px;overflow-x:auto}
+/* 1안 한 문장씩 */
+.r1 .hd{background:var(--bg);color:var(--fg)}
+.r1 .sc{padding:22px 24px 30px;font-size:var(--fs,17px);line-height:1.75}
+.r1 h3{font:400 30px/1.15 'Black Han Sans',sans-serif;margin-bottom:20px}
+.r1 h4{font-size:1.12em;margin:30px 0 12px}
+.s{display:block;width:100%;text-align:left;margin-bottom:14px;line-height:1.75}
+.s[aria-pressed=true] span{background:linear-gradient(transparent 52%,var(--hl) 52%);font-weight:500}
+.r1{--hl:color-mix(in srgb,var(--pop) 42%,#fff)}
+details{margin:4px 0 20px;background:var(--tint);padding:0 14px}summary{min-height:44px;display:flex;align-items:center;font-weight:700;font-size:15px;cursor:pointer;list-style:none;justify-content:space-between}summary::after{content:"열기";font-weight:500;font-size:13px}details[open] summary::after{content:"닫기"}details p{padding-bottom:14px;font-size:16px}
+.kn{border:2px solid #17181c;padding:12px 14px;margin:20px 0}.kn b{display:block;font-size:15px}
+.prog{height:4px;background:#e3e5ea}.prog i{display:block;height:100%;width:0;background:var(--bg)}
+/* 2안 한 장씩 */
+.r2{background:var(--tint)}.r2 .bar{background:none;border:0}
+.segs{display:flex;gap:4px;padding:0 18px}.segs i{flex:1;height:5px;background:#17181c2b}.segs i.on{background:#17181c}
+.card{flex:1;margin:14px 16px 8px;background:#fff;padding:26px 22px;overflow-y:auto;display:flex;flex-direction:column;justify-content:center;font-size:21px;line-height:1.7;font-weight:500}
+.card small{font-size:14px;font-weight:700;margin-bottom:12px}
+.card.t{background:var(--bg);color:var(--fg);justify-content:flex-end}.card.t .k{font-size:54px}
+.card.e{background:var(--pop);color:var(--on)}
+.nav{display:flex;gap:10px;padding:4px 16px 18px}.nav button{flex:1;min-height:52px;background:#fff;font-weight:700}.nav button+button{flex:2;background:#17181c;color:#fff}.nav button:disabled{opacity:.4}
+/* 3안 책처럼 */
+.r3 .sc{padding:6px 0 26px;font-size:16.500px;line-height:1.85}
+.r3 h3{font:400 34px/1.1 'Black Han Sans',sans-serif;padding:0 22px 14px}
+.toc{margin:0 22px 8px;border-top:5px solid var(--bg);padding:10px 0;font-size:15px}.toc button{display:flex;gap:10px;min-height:40px;align-items:center;width:100%;text-align:left;border-bottom:1px solid #dcdfe4}
+.r3 h4{position:sticky;top:-6px;margin:18px 0 10px;padding:9px 22px;background:var(--bg);color:var(--fg);font-size:17px}
+.r3 p,.r3 pre,.r3 .kn{margin-inline:22px}.r3 p{margin-bottom:14px}
+.r3 .ez{background:var(--tint);margin:0 0 16px;padding:14px 22px;font-size:15.500px}.r3 .ez b{display:block;font-size:14px}
+/* 표지 */
+.shot{position:relative;margin:4px 18px;touch-action:none;cursor:move}.shot canvas{width:100%;display:block}
+.box{position:absolute;border:3px solid #fff;box-shadow:0 0 0 2px #17181c,0 0 0 999px #0006;pointer-events:none}.shot{overflow:hidden}
+.ctl{padding:12px 18px;display:grid;gap:10px}.ctl label{font-size:14px;font-weight:700;display:grid;gap:4px}
+input[type=range]{width:100%;accent-color:#17181c;height:28px}
+input[type=text]{width:100%;min-height:46px;border:2px solid #17181c;border-radius:0;padding:6px 10px;font-size:16px;font-weight:400}
+.btn{min-height:50px;background:#17181c;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;cursor:pointer}
+.ctl .btn{display:flex;font-size:16px}
+.cover{background:var(--bg);color:var(--fg);aspect-ratio:3/4.200;position:relative;overflow:hidden;display:block;container-type:inline-size;text-align:left}
+.cover::after{content:"";position:absolute;inset:0 auto 0 0;width:4.500%;background:#0002}
+.cover b{position:absolute;z-index:1;left:9%;right:5%;top:5%;font:400 15cqw/1.06 'Black Han Sans',sans-serif;white-space:pre-line}
+.cover canvas{position:absolute;left:0;bottom:0;width:100%;height:71.400%}
+.cover svg{position:absolute;left:10%;bottom:14%;width:80%}.cover em{position:absolute;z-index:1;left:9%;bottom:4%;font:500 max(13px,6cqw)/1 'Noto Sans KR',sans-serif}
+.big{width:184px;margin:0 auto 14px}
+.pal{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 8px;padding:0 16px}.pal button{font-size:13px;display:grid;gap:4px;justify-items:center}
+.pal i{display:grid;grid-template-columns:2fr 1fr;width:100%;height:42px}.pal i u:last-child{display:block}
+.pal [aria-pressed=true]{font-weight:700}.pal [aria-pressed=true] i{outline:3px solid #17181c;outline-offset:2px}
+.own{display:flex;gap:10px;padding:14px 16px}.own label{flex:1;display:flex;align-items:center;gap:8px;font-size:14px}.own input{width:48px;height:44px;border:2px solid #17181c;padding:2px;background:#fff}
+.shelf{display:flex;align-items:end;gap:12px;padding:0 20px;border-bottom:9px solid #17181c;margin-bottom:26px}.shelf .cover{flex:1}
+.note{max-width:70ch;padding-bottom:44px}.note p+p{margin-top:8px}
+</style></head><body>
+<header class="g"><h1>교재꾸미기 2차 시안</h1><p>책장과 표지는 B로 확정. 아래 화면은 모두 눌러지고 스크롤됩니다. 교재와 책은 지어낸 예시예요.</p></header>
+<section><div class="g"><h2>교재 보기, 세 가지 읽는 방식</h2><p>커다란 제목 칸을 줄이고, 본문을 키우고, 한 번에 보는 양을 나눴습니다.</p></div><div class="row g" id="read" tabindex="0" aria-label="교재 보기 시안"></div></section>
+<section style="background:#fff"><div class="g"><h2>표지 만들기</h2><p>책 표지를 찍으면 그림을 단순한 색면으로 바꿔 우리 표지로 만듭니다. 사진을 직접 넣어 보세요. 사진은 이 브라우저 밖으로 나가지 않아요.</p></div><div class="row g" id="make" tabindex="0" aria-label="표지 만들기 시제품"></div></section>
+<section class="g note"><h2>추천은 1안, 한 문장씩</h2><p>문장마다 줄을 나눠 어디까지 읽었는지 놓치지 않고, 중요한 문장은 눌러서 형광펜을 칠합니다. 원문은 한 글자도 바꾸지 않습니다. 2안은 외울 때, 3안은 긴 교재를 훑을 때 좋습니다.</p></section>
+<script>{
+const $=(s,r=document)=>r.querySelector(s),root=document.documentElement;
+const I={back:'<path d="M15 5l-7 7 7 7"/>',brush:'<path d="M20 4L10 14M10 14c-3 0-4 2-4 4 0 1-1 2-2 2 5 1 9-1 9-4z"/>',a4:'<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/>',print:'<path d="M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z"/>',ok:'<path d="M5 12l5 5 9-10"/>',cam:'<path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.500"/>',pdf:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/>'};
+const ic=n=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+I[n]+'</svg>';
+const back='<span class="ib">'+ic('back')+'</span>';
+const bar=a=>'<div class="bar">'+a.map(x=>'<button>'+ic(x[0])+x[1]+'</button>').join('')+'</div>';
+const T=bar([['brush','꾸미기'],['a4','A4 보기'],['print','인쇄'],['ok','원문 확인']]);
+const fig=(c,html,t,d)=>'<figure><div class="ph '+c+'">'+html+'</div><figcaption><b>'+t+'</b>'+d+'</figcaption></figure>';
+// 예시 교재
+const B=[['p','정렬은 흩어진 자료를 정해진 순서대로 늘어놓는 일입니다. 순서가 있으면 원하는 값을 훨씬 빨리 찾을 수 있습니다. 전화번호부가 이름 순서로 되어 있는 것도 같은 이유입니다.'],
+['e','책을 번호 순서대로 꽂아 두면 금방 찾는 것과 같아요.'],['h','버블 정렬'],
+['p','버블 정렬은 옆에 있는 두 값을 비교해 순서가 틀리면 자리를 바꿉니다. 끝까지 한 번 훑으면 가장 큰 값이 맨 뒤로 갑니다. 이 과정을 자료가 모두 정렬될 때까지 되풀이합니다.'],
+['c','if (a[i] > a[i + 1]) {\n  swap(a, i, i + 1);\n}'],['n','이미 정렬된 자료는 한 번만 훑고 끝낼 수 있습니다.'],
+['h','얼마나 걸릴까'],['p','자료가 열 배로 늘면 비교 횟수는 약 백 배로 늘어납니다. 그래서 자료가 많을 때는 다른 정렬 방법을 씁니다.'],['e','사람이 두 배 모이면 악수 횟수는 두 배보다 훨씬 많아지는 것과 비슷해요.']];
+const sent=t=>t.match(/[^.]+\./g).map(x=>x.trim()),esc=t=>t.replace(/</g,'&lt;');
+let n=0;const one=B.map(([k,t])=>k=='p'?sent(t).map(s=>'<button class="s" aria-pressed="'+[1,4].includes(n++)+'"><span>'+s+'</span></button>').join(''):k=='e'?'<details><summary>쉽게 풀어보기 (원문 아님)</summary><p>'+t+'</p></details>':k=='h'?'<h4>'+t+'</h4>':k=='c'?'<pre>'+esc(t)+'</pre>':'<div class="kn"><b>알아두기</b>'+t+'</div>').join('');
+let hi=0;const three=B.map(([k,t])=>k=='p'?'<p>'+t+'</p>':k=='e'?'<div class="ez"><b>쉽게 풀어보기 (원문 아님)</b>'+t+'</div>':k=='h'?'<h4 data-h="'+(hi++)+'">'+t+'</h4>':k=='c'?'<pre>'+esc(t)+'</pre>':'<div class="kn"><b>알아두기</b>'+t+'</div>').join('');
+$('#read').innerHTML=
+ fig('r1','<div class="hd">'+back+'<b>자료구조 2장</b><button class="ib" id="fs" aria-label="글자 크기 바꾸기"><b>가</b></button></div><div class="prog"><i></i></div><div class="sc" tabindex="0"><h3>2.1 정렬이란</h3>'+one+'</div>'+T,'1안 한 문장씩','문장을 누르면 형광펜. 해설은 필요할 때만 열기. 오른쪽 위 "가"로 글자 크기 조절.')
++fig('r2','<div class="hd">'+back+'<b>자료구조 2장</b></div><div class="segs"></div><div class="card" aria-live="polite"></div><div class="nav"><button>이전</button><button>다음</button></div>','2안 한 장씩','한 화면에 한 가지만. 큰 글씨로 넘기며 읽기.')
++fig('r3','<div class="hd">'+back+'<b>자료구조 2장</b></div><div class="sc" tabindex="0"><h3>2.1 정렬이란</h3><div class="toc"><button data-t="0">버블 정렬</button><button data-t="1">얼마나 걸릴까</button></div>'+three+'</div>'+T,'3안 목차 먼저','소제목을 먼저 보고 골라 읽기. 읽는 동안 소제목이 위에 붙어 있음.');
+$('.r1').onclick=e=>{const s=e.target.closest('.s');if(s)s.setAttribute('aria-pressed',s.getAttribute('aria-pressed')!='true')};
+const FS=['17px','19px','21px'];let f=0;$('#fs').onclick=()=>$('.r1').style.setProperty('--fs',FS[f=(f+1)%3]);
+const s1=$('.r1 .sc');s1.onscroll=()=>$('.prog i').style.width=100*s1.scrollTop/(s1.scrollHeight-s1.clientHeight)+'%';
+$('.toc').onclick=e=>{const b=e.target.closest('button');if(b){const sc=$('.r3 .sc'),h=$('.r3 [data-h="'+b.dataset.t+'"]');sc.scrollTop+=h.getBoundingClientRect().top-sc.getBoundingClientRect().top-4}};
+let sec='2.1 정렬이란';const cards=[['t','<div class="k">2.1<br>정렬이란</div>']];
+for(const [k,t] of B){if(k=='h'){sec=t;cards.push(['t','<div class="k" style="font-size:44px">'+t+'</div>'])}else if(k=='p')sent(t).forEach(s=>cards.push(['','<small>'+sec+'</small>'+s]));else cards.push([k,'<small>'+({e:'쉽게 풀어보기 (원문 아님)',n:'알아두기',c:sec})[k]+'</small>'+(k=='c'?'<pre>'+esc(t)+'</pre>':t)])}
+let at=0;const [prev,next]=document.querySelectorAll('.nav button');
+const card=()=>{$('.segs').innerHTML=cards.map((_,i)=>'<i class="'+(i<=at?'on':'')+'"></i>').join('');const c=$('.card');c.className='card '+cards[at][0];c.innerHTML=cards[at][1];prev.disabled=at==0;next.textContent=at==cards.length-1?'처음부터':'다음'};
+prev.onclick=()=>{at--;card()};next.onclick=()=>{at=(at+1)%cards.length;card()};at=1;card();
+
+// ---- 표지 만들기 ----
+const mine=c=>'<div class="cover '+c+'"><b></b><canvas width="360" height="360"></canvas></div>';
+const fixed=(t,s,a)=>'<div class="cover" style="'+s+'"><b>'+t+'</b><svg viewBox="0 0 120 90" aria-hidden="true">'+a+'</svg></div>';
+$('#make').innerHTML=
+ fig('','<div class="hd">'+back+'<b>표지 찍기</b></div><div class="sc"><div class="shot"><canvas id="photo"></canvas><div class="box"></div></div><div class="ctl"><label>네모를 끌어 그림 부분에 맞춰 주세요<input type="range" id="size" min="25" max="100" value="62" aria-label="네모 크기"></label><label>책 제목<input type="text" id="ttl" maxlength="24" value="처음 만나는 자료구조"></label><label class="btn" for="file">'+ic('cam')+'다른 표지 사진 넣기</label><input type="file" id="file" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></div></div>','1. 표지를 찍는다','실제 앱에서는 제목을 자동으로 읽어 채우고, 틀리면 고치게 합니다.')
++fig('','<div class="hd">'+back+'<b>표지 고르기</b></div><div class="sc">'+mine('big')+'<div class="pal"></div><div class="own"><label><input type="color" id="cb" value="#2447e6">바탕</label><label><input type="color" id="cp" value="#ffdd33">포인트</label></div></div><div style="padding:8px 16px 18px"><button class="btn" id="put">이 표지로 하기</button></div>','2. 색을 고른다','사진 속 색을 뽑은 "원본 색"과 준비된 조합, 직접 고르기.')
++fig('','<div class="hd" style="padding:18px 20px 12px"><b class="k" style="font-size:32px">내 책장</b></div><div class="sc"><div class="shelf">'+mine('')+fixed('운영체제\n요약','--bg:#ffd21f;--fg:#17181c','<circle cx="60" cy="45" r="42" fill="#17181c"/><path d="M60 45V3a42 42 0 0 1 36 63z" fill="#f0432b"/><circle cx="60" cy="45" r="14" fill="#fff"/>')+'</div><div class="shelf">'+fixed('네트워크\n기초','--bg:#0f8a6d;--fg:#fff','<path d="M18 20L60 46 102 16M60 46L28 76M60 46l38 28" stroke="#fff" stroke-width="5" fill="none"/><circle cx="60" cy="46" r="15" fill="#ffd21f"/><g fill="#fff"><circle cx="18" cy="20" r="10"/><circle cx="102" cy="16" r="10"/><circle cx="28" cy="76" r="10"/><circle cx="98" cy="74" r="10"/></g>')+fixed('확률과\n통계','--bg:#ffb3cf;--fg:#17181c','<path d="M0 50q15-44 30 0t30 0 30 0 30 0v40H0z" fill="#17181c"/><circle cx="92" cy="18" r="13" fill="#2447e6"/>')+'</div></div>'+bar([['cam','사진 넣기'],['pdf','PDF 넣기']]),'3. 책장에 꽂힌다','고른 색은 위의 교재 보기 화면에도 같이 적용됩니다.');
+
+const photo=$('#photo'),px=photo.getContext('2d',{willReadFrequently:true});
+const lum=c=>{const q=c.map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*q[0]+.7152*q[1]+.0722*q[2]};
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''),rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),ink=c=>1.05/(lum(c)+.05)>3.4?[255,255,255]:[23,24,28];
+const sat=c=>Math.max(...c)-Math.min(...c);
+// 예시 표지 사진: 책상 위의 책
+function sample(){photo.width=600;photo.height=760;let g=px.createLinearGradient(0,0,600,760);g.addColorStop(0,'#b9a48c');g.addColorStop(1,'#8d7760');px.fillStyle=g;px.fillRect(0,0,600,760);
+ px.save();px.translate(300,380);px.rotate(-.035);px.fillStyle='#0004';px.fillRect(-215,-310,450,650);px.fillStyle='#f4e7cf';px.fillRect(-225,-325,450,650);
+ px.beginPath();px.rect(-225,-325,450,650);px.clip();
+ px.fillStyle='#24506b';px.font='900 46px "Noto Sans KR",sans-serif';px.fillText('처음 만나는',-190,-245);px.fillText('자료구조',-190,-188);px.font='500 20px "Noto Sans KR",sans-serif';px.fillText('그림으로 배우는 정렬과 탐색',-190,-150);
+ px.fillStyle='#e8663c';px.beginPath();px.arc(95,-20,66,0,7);px.fill();
+ px.fillStyle='#8fb7b0';px.beginPath();px.moveTo(-225,150);px.lineTo(-110,-40);px.lineTo(10,130);px.lineTo(110,30);px.lineTo(225,170);px.lineTo(225,325);px.lineTo(-225,325);px.fill();
+ px.fillStyle='#24506b';px.beginPath();px.moveTo(-225,210);px.quadraticCurveTo(-90,90,40,200);px.quadraticCurveTo(130,260,225,170);px.lineTo(225,325);px.lineTo(-225,325);px.fill();
+ px.fillStyle='#f4e7cf';px.font='500 18px "Noto Sans KR",sans-serif';px.fillText('예시 출판사',-190,295);px.restore();
+ g=px.createLinearGradient(0,0,600,300);g.addColorStop(0,'#fff5');g.addColorStop(1,'#0002');px.fillStyle=g;px.fillRect(0,0,600,760);cx=.53;cy=.6}
+let cx=.5,cy=.55,orig,pals,cur=0,map=[],small;
+const N=360;
+function crop(){const s=$('#size').value/100*Math.min(photo.width,photo.height);const x=Math.max(0,Math.min(photo.width-s,cx*photo.width-s/2)),y=Math.max(0,Math.min(photo.height-s,cy*photo.height-s/2));
+ Object.assign($('.box').style,{left:100*x/photo.width+'%',top:100*y/photo.height+'%',width:100*s/photo.width+'%',height:100*s/photo.height+'%'});return[x,y,s]}
+// 그림을 색 네 덩어리로 나눈다 → 바탕·중간·글자색·포인트 자리에 배정
+function analyse(){const [x,y,s]=crop();
+ const t=document.createElement('canvas');t.width=t.height=60;const a=t.getContext('2d');a.imageSmoothingQuality='high';a.drawImage(photo,x,y,s,s,0,0,60,60);
+ const u=document.createElement('canvas');u.width=u.height=N;const b=u.getContext('2d',{willReadFrequently:true});b.imageSmoothingQuality='high';b.filter='blur(2px)';b.drawImage(t,0,0,N,N);
+ const d=b.getImageData(0,0,N,N).data,P=[];for(let j=4;j<N;j+=8)for(let i=4;i<N;i+=8){const k=(j*N+i)*4;P.push([d[k],d[k+1],d[k+2],i<14||j<14||i>N-14])}
+ const D=(p,q)=>(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2;
+ const C=[P[0].slice(0,3)];while(C.length<4)C.push(P.reduce((m,p)=>{const v=Math.min(...C.map(c=>D(p,c)));return v>m[0]?[v,p]:m},[-1,P[0]])[1].slice(0,3));
+ let cnt,top;for(let r=0;r<12;r++){cnt=[0,0,0,0];top=[0,0,0,0];const S=C.map(()=>[0,0,0]);for(const p of P){let m=0;for(let c=1;c<4;c++)if(D(p,C[c])<D(p,C[m]))m=c;cnt[m]++;if(p[3])top[m]++;for(let i=0;i<3;i++)S[m][i]+=p[i]}S.forEach((q,c)=>{if(cnt[c])C[c]=q.map(v=>v/cnt[c])})}
+ // 위쪽 가장자리의 색 = 표지 바탕 (제목 칸과 이어지게)
+ const up=[0,0,0,0];for(let i=0;i<N;i+=6){const k=(6*N+i)*4,p=[d[k],d[k+1],d[k+2]];let m=0;for(let c=1;c<4;c++)if(D(p,C[c])<D(p,C[m]))m=c;up[m]++}
+ const bg=up.indexOf(Math.max(...up)),rest=[0,1,2,3].filter(c=>c!=bg),pop=rest.reduce((m,c)=>sat(C[c])*Math.sqrt(cnt[c])>sat(C[m])*Math.sqrt(cnt[m])?c:m);
+ const two=rest.filter(c=>c!=pop).sort((p,q)=>D(C[q],C[bg])-D(C[p],C[bg]));const role=[];role[bg]=0;role[pop]=3;role[two[0]]=2;role[two[1]]=1;
+ map=new Uint8Array(N*N);for(let k=0;k<N*N;k++){const p=[d[k*4],d[k*4+1],d[k*4+2]];let m=0;for(let c=1;c<4;c++)if(D(p,C[c])<D(p,C[m]))m=c;map[k]=role[m]}
+ // 경계에 생기는 얇은 띠를 주변에서 가장 많은 색으로 덮는다
+ for(let r=0;r<2;r++){const o=map.slice();for(let j=0;j<N;j++)for(let i=0;i<N;i++){const h=[0,0,0,0];for(let v=-6;v<=6;v+=3)for(let u=-6;u<=6;u+=3){const a=i+u,b=j+v;if(a>=0&&b>=0&&a<N&&b<N)h[o[b*N+a]]++}map[j*N+i]=h.indexOf(Math.max(...h))}}
+ const vivid=c=>{const m=(c[0]+c[1]+c[2])/3;return c.map(v=>Math.max(0,Math.min(255,m+(v-m)*1.35)))};
+ orig=[hex(vivid(C[bg])),hex(vivid(C[pop]))];paint()}
+const base=[['파랑','#2447e6','#ffdd33'],['토마토','#f0432b','#ffd0dd'],['노랑','#ffd21f','#f0432b'],['분홍','#ffb3cf','#2447e6'],['초록','#0f8a6d','#ffd21f'],['검정','#17181c','#ff7a45'],['하늘','#a9d8ff','#e8336d']];
+function paint(){pals=[['원본 색',...orig],...base];if(cur<0)pals.push(['',$('#cb').value,$('#cp').value]);const p=cur<0?pals.at(-1):pals[cur],bg=rgb(p[1]),pop=rgb(p[2]),fg=ink(bg),md=mix(bg,fg,.42);
+ for(const [k,v] of Object.entries({bg,fg,pop,mid:md,tint:mix(bg,[255,255,255],.88),on:ink(pop)}))root.style.setProperty('--'+k,hex(v));
+ $('#cb').value=hex(bg);$('#cp').value=hex(pop);
+ const col=[bg,md,fg,pop];for(const c of document.querySelectorAll('.cover canvas')){const q=c.getContext('2d'),im=q.createImageData(N,N);for(let k=0;k<N*N;k++){const v=col[map[k]];im.data[k*4]=v[0];im.data[k*4+1]=v[1];im.data[k*4+2]=v[2];im.data[k*4+3]=255}q.putImageData(im,0,0);
+  c.parentNode.querySelector('b').textContent=wrap($('#ttl').value)}
+ $('.pal').innerHTML=pals.slice(0,8).map((x,i)=>'<button data-i="'+i+'" aria-pressed="'+(i==cur)+'"><i><u style="background:'+x[1]+'"></u><u style="background:'+x[2]+'"></u></i>'+x[0]+'</button>').join('')}
+const wrap=t=>{let L=[''];for(const w of t.trim().split(/\s+/)){const l=L.at(-1);if(l&&(l+' '+w).length>6)L.push(w);else L[L.length-1]=l?l+' '+w:w}return L.slice(0,3).join('\n')};
+$('.pal').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;paint();$('.pal [data-i="'+cur+'"]').focus()}};
+$('#cb').oninput=$('#cp').oninput=()=>{cur=-1;paint()};$('#ttl').oninput=paint;$('#size').oninput=analyse;
+$('#put').onclick=()=>$('#make').scrollTo({left:9999,behavior:'smooth'});
+const shot=$('.shot');let drag=false;const mv=e=>{const r=shot.getBoundingClientRect();cx=(e.clientX-r.left)/r.width;cy=(e.clientY-r.top)/r.height;crop()};
+shot.onpointerdown=e=>{drag=true;shot.setPointerCapture(e.pointerId);mv(e)};shot.onpointermove=e=>drag&&mv(e);shot.onpointerup=shot.onpointercancel=()=>{if(drag){drag=false;analyse()}};
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1000/Math.max(b.width,b.height));photo.width=b.width*k;photo.height=b.height*k;px.drawImage(b,0,0,photo.width,photo.height);cx=.5;cy=.55;cur=0;$('#ttl').value='새 교재';analyse()}catch{$('.ctl .btn').lastChild.textContent='이 사진은 열 수 없어요. 다른 사진을 넣어 주세요'}};
+sample();analyse();document.fonts?.ready.then(()=>{const a=cx,b=cy;if($('#ttl').value=='처음 만나는 자료구조'&&!$('#file').files.length){sample();cx=a;cy=b;analyse()}});
+}</script></body></html>
