@@ -1,0 +1,29 @@
+// 테스트에서 함께 쓰는 화면 조작
+import { expect, type Page } from '@playwright/test';
+
+type Upload = { name: string; mimeType: string; buffer: Buffer };
+
+/** 더하기 → 파일 넣기 */
+export async function add(page: Page, kind: 'photo' | 'pdf' | 'epub', file: Upload) {
+  await page.getByRole('button', { name: '책 넣기' }).click();
+  await page.getByTestId(`${kind}-input`).setInputFiles(file);
+}
+
+/** 읽기 화면 메뉴 열기 (이미 열려 있으면 그대로) */
+export async function openBars(page: Page) {
+  const reader = page.getByTestId('reader');
+  await expect(reader).toBeVisible();
+  if (!(await reader.evaluate((e) => e.classList.contains('open')))) {
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.click(width / 2, height - 90);
+  }
+  await expect(page.getByRole('button', { name: '더보기' })).toBeVisible();
+}
+
+export async function more(page: Page, item: string) {
+  await openBars(page);
+  await page.getByRole('button', { name: '더보기' }).click();
+  await page.getByRole('button', { name: item }).click();
+}
+
+export const home = (page: Page) => expect(page.getByRole('heading', { name: '책꾸' })).toBeVisible();

@@ -10,7 +10,7 @@ export type Block =
   | { kind: 'note'; title: string; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'math'; text: string }
-  | { kind: 'figure'; caption: string };
+  | { kind: 'figure'; caption: string; image?: Blob }; // image는 전자책 속 그림
 
 /** 해설 상자 (F9, 유료 엔진만). 원문 칸 번호에 붙는다 */
 export interface Explanation {
@@ -19,7 +19,10 @@ export interface Explanation {
 }
 
 export type EngineName = 'free' | 'claude';
-export type SourceKind = 'photo' | 'pdf';
+export type SourceKind = 'photo' | 'pdf' | 'epub';
+
+/** 형광펜 색 */
+export type MarkColor = 'yellow' | 'pink' | 'blue';
 
 /** 저장되는 문서 한 개. 원본 사진은 저장하지 않는다 (N1) */
 export interface Doc {
@@ -39,4 +42,8 @@ export interface Doc {
   theme?: ThemeId;
   /** 책장에 보이는 표지. 없으면 기본 표지 */
   cover?: Cover;
+  /** 전자책의 장 (시작하는 칸 번호) */
+  chapters?: { block: number; title: string }[];
+  /** 형광펜: "칸번호:문장번호" → 색. 글과 따로 저장해 원문을 건드리지 않는다 */
+  marks?: Record<string, MarkColor>;
 }

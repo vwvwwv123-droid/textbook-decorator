@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>책꾸 읽기 시안</title>
+<meta name="claude:search" content="책꾸 앱의 읽기 중심 화면 시안. 책처럼 넘기는 본문, 글자와 배경 설정, 차분한 책장, 책장 색 고르기를 폰 화면에서 직접 눌러 볼 수 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--k:#1d2126;--hb:#e3e8ec;--hk:#1d2126;--hs:#4b5b68;--rb:#fff;--rk:#23262a;--rm:#6b7178;--fs:18px;--lh:1.95;--ff:'Gowun Batang',Batang,serif}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#fff;color:var(--k);font:16px/1.6 'Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer}:focus-visible{outline:3px solid #3f7bd8;outline-offset:2px}
+h1,h2,h3,p{margin:0}.g{padding-inline:max(5vw,16px)}header{padding-block:28px 4px}h1{font-size:clamp(28px,4vw,40px);line-height:1.2}
+.row{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(5vw,16px);padding-block:20px 48px}
+figure{margin:0;flex:none;width:min(340px,86vw);scroll-snap-align:start}figcaption{margin-top:12px}figcaption b{display:block;font-size:18px}
+.ph{height:690px;border:8px solid #101114;border-radius:38px;overflow:clip;position:relative;background:#fff;display:flex;flex-direction:column}
+svg{display:block}.ic{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.800;stroke-linecap:round;stroke-linejoin:round}.ib{width:44px;height:44px;display:grid;place-items:center;flex:none}
+/* 책장 */
+.home{background:var(--hb);color:var(--hk)}.home .hd{display:flex;align-items:center;padding:16px 10px 14px 22px}.home h2{flex:1;font:400 32px/1.1 'Black Han Sans',sans-serif}
+.sh{display:flex;gap:16px;align-items:end;padding:0 22px;border-bottom:7px solid var(--hs);margin-bottom:28px}
+.cv{flex:1;aspect-ratio:5/7;background:var(--bg);color:var(--fg);position:relative;overflow:hidden}.cv::after{content:"";position:absolute;inset:0 auto 0 0;width:5%;background:#0002}
+.cv b{position:absolute;left:11%;top:6%;font:400 21px/1.08 'Black Han Sans',sans-serif;text-align:left}.cv svg{position:absolute;left:12%;bottom:15%;width:78%}.cv small{position:absolute;left:11%;bottom:5%;font-size:13px;line-height:1.2}
+.plus{flex:1;aspect-ratio:5/7;border:2px dashed var(--hs);border-bottom:0;display:grid;place-items:center}.plus .ic{width:46px;height:46px}
+/* 읽기 */
+.rd{background:var(--rb);color:var(--rk);transition:background .2s}
+.view{position:absolute;inset:44px 28px 50px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:pointer}
+.flow{height:100%;column-fill:auto;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh);transition:transform .22s}
+@media(prefers-reduced-motion:reduce){.flow,.rd,.barx{transition:none!important}}
+.flow h3{font:inherit;font-weight:700;font-size:1.45em;line-height:1.4;margin:0 0 1.1em;break-after:avoid}.flow h3.n{break-before:column}
+.flow p{margin:0 0 1.05em;orphans:2;widows:2}.flow pre{font:.8em/1.7 Consolas,monospace;margin:0 0 1.4em;padding:10px 0 10px 14px;border-left:1px solid var(--rm);white-space:pre-wrap;break-inside:avoid}
+.s.on{background:var(--hl)}.why{font:500 13px/1 'Noto Sans KR',sans-serif;color:var(--rm);border-bottom:1px solid;padding:6px 0 1px;margin-left:5px}
+.ft{position:absolute;left:28px;right:28px;bottom:16px;display:flex;justify-content:space-between;font-size:12px;color:var(--rm);pointer-events:none}
+.barx{position:absolute;left:0;right:0;background:var(--rb);color:var(--rk);transition:transform .2s,visibility .2s;z-index:2}.barx.t{top:0;display:flex;align-items:center;padding:8px 6px;border-bottom:1px solid color-mix(in srgb,var(--rk) 15%,transparent)}.barx.t b{flex:1}.barx.b{bottom:0;padding:12px 18px 14px;border-top:1px solid color-mix(in srgb,var(--rk) 15%,transparent)}
+.rd:not(.open) .t{transform:translateY(-100%);visibility:hidden}.rd:not(.open) .b{transform:translateY(100%);visibility:hidden}
+.b input,.set input[type=range]{width:100%;accent-color:var(--rk);height:28px}.b .n{display:flex;justify-content:space-between}.b .n button{min-height:44px;padding:0 6px;font-size:14px;font-weight:500}
+.pop{position:absolute;z-index:3;display:flex;gap:4px;background:#1d2126;color:#fff;padding:4px 8px;border-radius:10px;left:50%;transform:translateX(-50%);align-items:center}.pop button{width:44px;height:44px;display:grid;place-items:center;font-size:14px}.pop i{width:26px;height:26px;border-radius:50%;background:var(--c)}
+.shx{position:absolute;inset:auto 0 0;background:var(--rb);color:var(--rk);z-index:4;border-top:1px solid color-mix(in srgb,var(--rk) 25%,transparent);padding:18px 22px 24px;max-height:70%;overflow-y:auto}.shx h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}.shx .li{display:block;width:100%;text-align:left;min-height:46px;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--rk) 12%,transparent)}
+[hidden]{display:none!important}
+/* 읽기 설정 */
+.samp{flex:1;overflow:hidden;padding:34px 28px 0;font-family:var(--ff);font-size:var(--fs);line-height:var(--lh)}
+.set{padding:16px 22px 22px;border-top:1px solid color-mix(in srgb,var(--rk) 20%,transparent)}.set .f{display:grid;grid-template-columns:76px 1fr;align-items:center;min-height:52px;font-size:14px}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-height:42px;border:1px solid color-mix(in srgb,var(--rk) 28%,transparent);border-radius:8px;font-size:14px}.seg [aria-pressed=true]{border:2px solid var(--rk);font-weight:700}
+.seg.c button{background:var(--c);color:var(--t)}
+/* 책장 색 */
+.col .hd{display:flex;align-items:center;padding:10px 6px}.col .hd b{font-size:18px}.th{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:10px 20px}.th button{font-size:14px}.th i{display:block;height:92px;border-radius:10px;background:var(--c);border:1px solid #0002;position:relative;margin-bottom:6px;overflow:hidden}.th i::after{content:"";position:absolute;left:0;right:0;top:62px;height:7px;background:var(--s)}.th i::before{content:"";position:absolute;left:22%;top:26px;width:22%;height:36px;background:#3d63c9;box-shadow:26px 0 0 #c96a56}
+.th [aria-pressed=true]{font-weight:700}.th [aria-pressed=true] i{outline:3px solid var(--k);outline-offset:2px}
+.own{display:flex;align-items:center;gap:12px;margin:14px 20px;padding-top:16px;border-top:1px solid #d9dde1}.own input{width:56px;height:46px;border:1px solid #0004;background:#fff;padding:3px}
+</style></head><body>
+<header class="g"><h1>책꾸 읽기 시안</h1><p>읽을 때는 글만 남깁니다. 화면 오른쪽을 누르면 다음 쪽, 가운데를 누르면 메뉴, 문장을 길게 누르면 형광펜이 나옵니다.</p></header>
+<div class="row g" tabindex="0" aria-label="화면 시안"></div>
+<script>{
+const $=(s,r=document)=>r.querySelector(s),R=document.documentElement.style;
+const ic=p=>'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
+// 톱니바퀴
+let gp='';for(let i=0;i<8;i++){const P=(r,d)=>{const a=(i*45+d)*Math.PI/180;return (12+r*Math.sin(a)).toFixed(2)+' '+(12-r*Math.cos(a)).toFixed(2)};gp+=(i?'L':'M')+P(7.4,-13)+'L'+P(10.2,-8.5)+'L'+P(10.2,8.5)+'L'+P(7.4,13)}
+const gear=ic('<path d="'+gp+'z"/><circle cx="12" cy="12" r="3.200"/>'),back=ic('<path d="M15 5l-7 7 7 7"/>'),plus=ic('<path d="M12 4v16M4 12h16"/>'),dots=ic('<circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>');
+const cv=(t,s,a,n)=>'<button class="cv" style="'+s+'"><b>'+t+'</b><svg viewBox="0 0 120 90" aria-hidden="true">'+a+'</svg><small>'+n+'</small></button>';
+const fig=(c,h,t,d)=>'<figure><div class="ph '+c+'">'+h+'</div><figcaption><b>'+t+'</b>'+d+'</figcaption></figure>';
+// 지어낸 예시 본문
+const T=[['h','정렬이란'],['p','정렬은 흩어진 자료를 정해진 순서대로 늘어놓는 일입니다. 순서가 있으면 원하는 값을 훨씬 빨리 찾을 수 있습니다. 전화번호부가 이름 순서로 되어 있는 것도 같은 이유입니다.','책을 번호 순서대로 꽂아 두면 금방 찾는 것과 같아요.'],
+['p','순서를 정하는 기준은 하나가 아닙니다. 같은 학생 명단도 이름으로, 번호로, 점수로 늘어놓을 수 있습니다. 그래서 정렬을 시작하기 전에 무엇을 기준으로 삼을지부터 정합니다.'],['p','작은 값에서 큰 값으로 가면 오름차순, 큰 값에서 작은 값으로 가면 내림차순이라고 부릅니다.'],
+['h','버블 정렬'],['p','버블 정렬은 옆에 있는 두 값을 비교해 순서가 틀리면 자리를 바꿉니다. 끝까지 한 번 훑으면 가장 큰 값이 맨 뒤로 갑니다. 이 과정을 자료가 모두 정렬될 때까지 되풀이합니다.','키 순서로 줄을 설 때 옆 사람하고만 자리를 바꾸는 방법이에요.'],['c','if (a[i] > a[i + 1]) {\n  swap(a, i, i + 1);\n}'],['p','큰 값이 거품처럼 한 칸씩 올라가는 모습에서 이름이 나왔습니다. 방법이 단순해서 처음 배우기에 좋습니다. 이미 정렬된 자료라면 한 번만 훑고 끝낼 수도 있습니다.'],
+['h','걸리는 시간'],['p','자료가 열 배로 늘면 비교 횟수는 약 백 배로 늘어납니다. 그래서 자료가 많을 때는 다른 정렬 방법을 씁니다.','모두와 악수할 때, 사람이 두 배면 악수는 네 배쯤 돼요.'],['p','하지만 느린 방법이 늘 나쁜 것은 아닙니다. 자료가 몇 개뿐이면 차이를 느끼기 어렵고, 짧은 코드는 고치기도 쉽습니다. 무엇을 고를지는 자료의 양과 쓰임에 달려 있습니다.']];
+let n=0,hn=0;const S=[];const esc=t=>t.replace(/</g,'&lt;');
+const body=T.map(([k,t,w])=>k=='h'?'<h3 class="'+(hn?'n':'')+'" data-h="'+(hn++)+'">'+t+'</h3>':k=='c'?'<pre>'+esc(t)+'</pre>':'<p>'+t.match(/[^.]+\./g).map(x=>{S.push(x.trim());return '<span class="s" data-s="'+(n++)+'">'+x.trim()+'</span>'}).join(' ')+(w?' <button class="why" data-w="'+w+'">풀이</button>':'')+'</p>').join('');
+const SB=[['흰색','#ffffff','#23262a','#6b7178'],['종이','#f5f0e6','#2e2a24','#776f62'],['회색','#e4e6e8','#24282c','#62686f'],['밤','#191b1e','#c4c8cd','#8b9198']];
+const HB=[['안개','#e3e8ec','#4b5b68'],['세이지','#dbe4dc','#4e6557'],['모래','#e9e4da','#6d6251'],['라벤더','#e3e1ec','#5d5879'],['흰색','#ffffff','#1d2126'],['밤','#20252b','#56636f']];
+$('.row').innerHTML=
+fig('home','<div class="hd"><h2>책꾸</h2><button class="ib" aria-label="설정">'+gear+'</button></div><div class="sh">'+cv('자료구조<br>2장','--bg:#2447e6;--fg:#fff','<path d="M4 72h19v16H4zM27 58h19v30H27zM50 42h19v46H50zM73 26h19v62H73z" fill="#fff"/><path d="M96 8h19v80H96z" fill="#fd3"/>','12쪽')+cv('운영체제<br>요약','--bg:#ffb3cf;--fg:#17181c','<circle cx="60" cy="45" r="42" fill="#17181c"/><path d="M60 45V3a42 42 0 0 1 36 63z" fill="#2447e6"/><circle cx="60" cy="45" r="14" fill="#ffb3cf"/>','8쪽')+'</div><div class="sh">'+cv('네트워크<br>기초','--bg:#0f8a6d;--fg:#fff','<path d="M18 20L60 46 102 16M60 46L28 76M60 46l38 28" stroke="#fff" stroke-width="5" fill="none"/><circle cx="60" cy="46" r="15" fill="#ffd21f"/><g fill="#fff"><circle cx="18" cy="20" r="10"/><circle cx="102" cy="16" r="10"/><circle cx="28" cy="76" r="10"/><circle cx="98" cy="74" r="10"/></g>','15쪽')+'<button class="plus" aria-label="책 넣기">'+plus+'</button></div><div class="shx" id="addsh" style="background:#fff;color:#1d2126" hidden><h4>책 넣기<button class="ib" data-x aria-label="닫기">'+ic('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></h4><button class="li">사진 찍기 또는 고르기</button><button class="li">PDF 파일</button><button class="li">EPUB 전자책 파일</button></div>','1. 책장','차분한 바탕에 더하기 버튼 하나. 누르면 사진·PDF·EPUB을 고릅니다.')
++fig('rd','<div class="barx t"><button class="ib" aria-label="뒤로">'+back+'</button><b>자료구조 2장</b><button class="ib" aria-label="더보기" data-o="more">'+dots+'</button></div><div class="view" tabindex="0" role="region" aria-label="본문. 좌우 화살표로 넘기기"><div class="flow">'+body+'</div></div><div class="ft"><span>개인 사용, 공유 금지</span><span id="no" aria-live="polite"></span></div><div class="barx b"><input type="range" id="go" min="1" value="1" aria-label="쪽 이동"><div class="n"><button data-o="toc">목차</button><button data-o="hl">칠한 문장</button><button data-o="set">글자·배경</button></div></div><div class="pop" hidden></div><div class="shx" id="rs" hidden></div>','2. 읽기','평소에는 글만 보입니다. 해설은 문단 끝의 작은 "풀이"를 눌렀을 때만 열립니다.')
++fig('rd open2','<div class="samp">'+'<p>정렬은 흩어진 자료를 정해진 순서대로 늘어놓는 일입니다. 순서가 있으면 원하는 값을 훨씬 빨리 찾을 수 있습니다. 전화번호부가 이름 순서로 되어 있는 것도 같은 이유입니다.</p>'+'</div><div class="set"><label class="f">글자 크기<input type="range" id="fs" min="15" max="25" value="18"></label><label class="f">줄 간격<input type="range" id="lh" min="160" max="230" value="195"></label><div class="f">글꼴<div class="seg" id="ff"><button style="font-family:Gowun Batang">바탕</button><button>고딕</button></div></div><div class="f">배경<div class="seg c" id="bg">'+SB.map(b=>'<button style="--c:'+b[1]+';--t:'+b[2]+'">'+b[0]+'</button>').join('')+'</div></div></div>','3. 글자·배경 설정','바꾸면 2번 읽기 화면에도 바로 적용됩니다.')
++fig('col','<div class="hd"><button class="ib" aria-label="뒤로">'+back+'</button><b>책장 색</b></div><div class="th">'+HB.map(b=>'<button><i style="--c:'+b[1]+';--s:'+b[2]+'"></i>'+b[0]+'</button>').join('')+'</div><label class="own"><input type="color" id="own" value="#e3e8ec">직접 고르기</label>','4. 책장 색 설정','톱니바퀴 안에 있는 설정. 누르면 1번 책장 색이 바뀝니다.');
+// 책장
+const L=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const home=(c,s,i)=>{const dark=L(c)<.3;R.setProperty('--hb',c);R.setProperty('--hk',dark?'#f1f3f5':'#1d2126');R.setProperty('--hs',s||'color-mix(in srgb,'+c+' 45%,'+(dark?'#fff':'#1d2126')+')');[...$('.th').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));$('#own').value=c};
+$('.th').onclick=e=>{const b=e.target.closest('button');if(b){const i=[...$('.th').children].indexOf(b);home(HB[i][1],HB[i][2],i)}};$('#own').oninput=e=>home(e.target.value);home(HB[0][1],HB[0][2],0);
+$('.plus').onclick=()=>$('#addsh').hidden=false;$('#addsh').onclick=()=>$('#addsh').hidden=true;
+// 읽기
+const rd=$('.rd'),view=$('.view'),flow=$('.flow'),pop=$('.pop'),rs=$('#rs'),GAP=40;let pg=0,cnt=1;const mark={1:'y'};const HC={y:['노랑','#ffe45c'],p:['분홍','#ffb9d3'],b:['하늘','#a9d8ff']};
+function lay(keep){const w=view.clientWidth,f=cnt>1?pg/(cnt-1):0;flow.style.columnWidth=w+'px';flow.style.columnGap=GAP+'px';flow.style.transform='none';cnt=Math.max(1,Math.round((flow.scrollWidth+GAP)/(w+GAP)));go(keep?Math.round(f*(cnt-1)):pg)}
+function go(p){pg=Math.max(0,Math.min(cnt-1,p));flow.style.transform='translateX(-'+pg*(view.clientWidth+GAP)+'px)';view.scrollLeft=0;$('#no').textContent=(pg+1)+' / '+cnt;$('#go').max=cnt;$('#go').value=pg+1;pop.hidden=true}
+const paint=()=>document.querySelectorAll('.s').forEach(s=>{const m=mark[s.dataset.s];s.classList.toggle('on',!!m);const night=L(getComputedStyle(document.documentElement).getPropertyValue('--rb').trim())<.2;if(m)s.style.setProperty('--hl',night?'color-mix(in srgb,'+HC[m][1]+' 32%,transparent)':'color-mix(in srgb,'+HC[m][1]+' 60%,transparent)')});
+function sheet(t,h){rs.innerHTML='<h4>'+t+'<button class="ib" data-x aria-label="닫기">'+ic('<path d="M6 6l12 12M18 6L6 18"/>')+'</button></h4>'+h;rs.hidden=false;rs.scrollTop=0}
+let hold,held=false,sx=0;
+view.onpointerdown=e=>{held=false;sx=e.clientX;const s=e.target.closest('.s');clearTimeout(hold);if(s)hold=setTimeout(()=>{held=true;const r=s.getClientRects(),b=rd.getBoundingClientRect(),y=[...r].find(q=>q.left<b.right&&q.right>b.left)||r[0];pop.innerHTML=Object.entries(HC).map(([k,c])=>'<button data-c="'+k+'" aria-label="'+c[0]+'"><i style="--c:'+c[1]+'"></i></button>').join('')+(mark[s.dataset.s]?'<button data-c="">지움</button>':'');pop.dataset.s=s.dataset.s;pop.style.top=Math.max(8,y.top-b.top-66)+'px';pop.hidden=false},450)};
+view.onpointermove=e=>{if(Math.abs(e.clientX-sx)>10)clearTimeout(hold)};view.onpointercancel=()=>clearTimeout(hold);view.oncontextmenu=e=>e.preventDefault();
+view.onpointerup=e=>{clearTimeout(hold);const d=e.clientX-sx;if(!held&&Math.abs(d)>40){held=true;go(pg+(d<0?1:-1))}};
+view.onclick=e=>{if(held){held=false;return}const w=e.target.closest('.why');if(w)return sheet('쉽게 풀어보기 (원문 아님)','<p style="line-height:1.800">'+w.dataset.w+'</p>');if(!pop.hidden){pop.hidden=true;return}const r=view.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;if(x>.68)go(pg+1);else if(x<.32)go(pg-1);else rd.classList.toggle('open')};
+view.onkeydown=e=>{if(e.target!=view)return;if(e.key=='ArrowRight')go(pg+1);if(e.key=='ArrowLeft')go(pg-1);if(e.key=='Enter')rd.classList.toggle('open')};
+pop.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c)mark[pop.dataset.s]=b.dataset.c;else delete mark[pop.dataset.s];pop.hidden=true;paint()};
+$('#go').oninput=e=>go(e.target.value-1);
+const pageOf=el=>Math.round((el.getBoundingClientRect().left-flow.getBoundingClientRect().left)/(view.clientWidth+GAP)-.001);
+rd.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(b){const o=b.dataset.o;if(o=='toc')sheet('목차',[...flow.querySelectorAll('h3')].map((h,i)=>'<button class="li" data-g="'+i+'">'+h.textContent+'</button>').join(''));
+if(o=='hl')sheet('칠한 문장',Object.keys(mark).map(k=>'<button class="li" data-j="'+k+'"><span style="background:color-mix(in srgb,'+HC[mark[k]][1]+' 45%,transparent)">'+S[k]+'</span></button>').join('')||'<p>문장을 길게 누르면 형광펜을 칠할 수 있어요.</p>');
+if(o=='more')sheet('더보기',['A4로 보기','인쇄','원문 확인','표지 바꾸기'].map(t=>'<button class="li" data-x>'+t+'</button>').join(''));if(o=='set')document.querySelectorAll('figure')[2].scrollIntoView({behavior:'smooth',block:'nearest',inline:'start'})}
+if(e.target.closest('[data-x]'))rs.hidden=true;const g=e.target.closest('[data-g]'),j=e.target.closest('[data-j]');if(g||j){rs.hidden=true;rd.classList.remove('open');const el=g?flow.querySelector('[data-h="'+g.dataset.g+'"]'):flow.querySelector('[data-s="'+j.dataset.j+'"]');const r=el.getClientRects()[0];go(Math.floor((r.left-flow.getBoundingClientRect().left+2)/(view.clientWidth+GAP)))}});
+$('#fs').oninput=e=>{R.setProperty('--fs',e.target.value+'px');lay(1)};$('#lh').oninput=e=>{R.setProperty('--lh',e.target.value/100);lay(1)};
+const seg=(id,i)=>[...$(id).children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j)),idx=(id,e)=>[...$(id).children].indexOf(e.target.closest('button'));
+$('#ff').onclick=e=>{const i=idx('#ff',e);if(i<0)return;seg('#ff',i);R.setProperty('--ff',i?"'Noto Sans KR','Malgun Gothic',sans-serif":"'Gowun Batang',Batang,serif");lay(1)};
+$('#bg').onclick=e=>{const i=idx('#bg',e);if(i<0)return;seg('#bg',i);const b=SB[i];R.setProperty('--rb',b[1]);R.setProperty('--rk',b[2]);R.setProperty('--rm',b[3]);paint()};
+seg('#ff',0);seg('#bg',0);paint();lay();document.fonts?.ready.then(()=>lay(1));addEventListener('resize',()=>lay(1));
+}</script></body></html>

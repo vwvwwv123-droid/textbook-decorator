@@ -7,10 +7,9 @@ import { toParagraphs, type PdfItem } from '../domain/pdfLines';
 import { toBlocks } from '../domain/structure';
 import type { Block } from '../domain/types';
 import type { Engine, Progress } from '../engine/types';
+import { InputError } from './error';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
-
-export class InputError extends Error {}
 
 export async function readPdf(file: Blob, engine: Engine, onProgress?: Progress): Promise<{ blocks: Block[]; original: string; pages: number; usedOcr: boolean }> {
   const bytes = new Uint8Array(await file.arrayBuffer());

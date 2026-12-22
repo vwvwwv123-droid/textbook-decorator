@@ -3,23 +3,33 @@ import { getEngine } from '../engine';
 import type { Doc, Explanation } from '../domain/types';
 import type { UsageRecord } from '../domain/cost';
 import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
-import { InputError, readPdf } from '../input/pdf';
+import { readEpub } from '../input/epub';
+import { InputError } from '../input/error';
+import { readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
 import { renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
 import { icon } from './icons';
 import { installBox } from './install';
+import { goBack, setBack } from './nav';
+import { showReader } from './reader';
+import { openSheet, sheetItem } from './sheet';
+import { verifyBox } from './verifyBox';
 import { renderBlocks, shownText } from './render';
+import { SHELF_COLORS, shelfLook } from '../domain/reading';
 import { verify } from '../domain/verify';
 import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
 import { visibleText } from '../domain/watermark';
-import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner } from '../store/settings';
+import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setReadingPlace, setShelfColor, shelfColor } from '../store/settings';
 
 const app = document.getElementById('app')!;
 
 function screen(...children: (Node | string | null | false | undefined)[]) {
   app.replaceChildren(...children.filter((c): c is Node | string => !!c));
+  const home = !!app.querySelector('.shelves'), reading = !!app.querySelector('.reader');
+  document.body.classList.toggle('home-page', home);
+  if (!reading) document.querySelector('meta[name=theme-color]')?.setAttribute('content', home ? shelfColor() : '#ffffff');
   window.scrollTo(0, 0);
 }
 
@@ -27,9 +37,19 @@ function errorBox(msg: string) {
   return h('div', { class: 'error', role: 'alert' }, msg);
 }
 
-function backButton(onclick: () => void) {
-  return h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick }, icon('back'));
+/** ‹ 버튼. 갤럭시의 뒤로 가기도 같은 곳으로 간다 */
+function backButton(go: () => void) {
+  setBack(go);
+  return h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick: goBack }, icon('back'));
 }
+
+function applyShelfColor(color: string) {
+  const look = shelfLook(color);
+  for (const [k, v] of Object.entries({ '--home-bg': look.bg, '--home-ink': look.ink, '--home-shelf': look.shelf })) document.documentElement.style.setProperty(k, v);
+}
+
+/** 쪽수 표시. 전자책은 화면마다 쪽이 달라져서 장 수로 보여 준다 */
+const lengthLabel = (d: Doc) => (d.source === 'epub' ? `${d.pages}장` : `${d.pages}쪽`);
 
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -37,29 +57,43 @@ function newId() {
 
 // ---- 목록 ----
 export async function showHome(message?: string) {
+  setBack(null);
+  applyShelfColor(shelfColor());
   const docs = await listDocs();
-  const photoInput = h('input', { type: 'file', accept: 'image/*', multiple: true, class: 'hidden', 'data-testid': 'photo-input' });
-  const pdfInput = h('input', { type: 'file', accept: 'application/pdf', class: 'hidden', 'data-testid': 'pdf-input' });
-  photoInput.addEventListener('change', () => photoInput.files?.length && showPhotos([...photoInput.files]));
-  pdfInput.addEventListener('change', () => pdfInput.files?.[0] && processPdf(pdfInput.files[0]));
-  const engine = getEngine(engineName());
-
   screen(
-    h('header', { class: 'home' }, h('h1', {}, '내 책장'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
+    h('header', { class: 'home' }, h('h1', {}, '책꾸'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
     message ? errorBox(message) : null,
-    docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 아래에서 사진이나 PDF를 넣으면 책장에 꽂혀요.') : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        h('button', { class: 'book', 'aria-label': `${d.title}, ${d.pages}쪽`, onclick: () => showDoc(d.id) }, renderCover(d.title, d.id, d.cover, `${d.pages}쪽`))),
+        h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}`, onclick: () => openDoc(d.id) }, renderCover(d.title, d.id, d.cover, lengthLabel(d)))),
+      h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'cover-add' }, icon('plus'))),
     ),
+    docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
     installBox(),
-    h('p', { class: 'muted' }, `엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
-    engine.name === 'free' ? h('p', { class: 'muted' }, '개발용 무료 엔진이에요. 출시 전에는 유료 엔진(Claude API)으로 반드시 바꿔야 해요.') : null,
-    photoInput, pdfInput,
-    h('nav', { class: 'tabbar', 'aria-label': '교재 넣기' },
-      h('button', { onclick: () => photoInput.click() }, icon('camera'), '사진 넣기'),
-      h('button', { onclick: () => pdfInput.click() }, icon('pdf'), 'PDF 넣기')),
   );
+}
+
+function addSheet() {
+  const engine = getEngine(engineName());
+  openSheet('책 넣기', (close) => {
+    const pick = (props: Record<string, string | boolean>, use: (files: File[]) => void) => {
+      const input = h('input', { type: 'file', class: 'hidden', ...props });
+      input.addEventListener('change', () => { const files = [...(input.files ?? [])]; if (files.length) { close(); use(files); } });
+      return input;
+    };
+    // 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다
+    const camera = pick({ accept: 'image/*', capture: 'environment', 'data-testid': 'camera-input' }, showPhotos);
+    const photos = pick({ accept: 'image/*', multiple: true, 'data-testid': 'photo-input' }, showPhotos);
+    const pdf = pick({ accept: 'application/pdf', 'data-testid': 'pdf-input' }, (f) => void processPdf(f[0]!));
+    const epub = pick({ accept: 'application/epub+zip,.epub', 'data-testid': 'epub-input' }, (f) => void processEpub(f[0]!));
+    return [
+      sheetItem('사진 찍기', () => camera.click()), sheetItem('사진 고르기', () => photos.click()),
+      sheetItem('PDF 파일', () => pdf.click()), sheetItem('EPUB 전자책 파일', () => epub.click()),
+      h('p', { class: 'muted' }, `사진을 읽는 엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
+      h('p', { class: 'muted' }, '교보문고·예스24처럼 잠금(DRM)이 걸린 전자책은 가져올 수 없어요.'),
+      camera, photos, pdf, epub,
+    ];
+  });
 }
 
 // ---- 사진: 순서·방향 확인 ----
@@ -89,12 +123,13 @@ function progressScreen(title: string) {
   const bar = h('progress', { max: '1', value: '0' });
   const label = h('p', { class: 'muted' }, '준비 중');
   screen(h('header', {}, h('h1', {}, title)), h('div', { class: 'card' }, label, bar,
-    h('p', { class: 'muted' }, '처음 한 번은 글자 데이터를 받느라 오래 걸려요.')));
+    h('p', { class: 'muted' }, '사진은 처음 한 번 글자 데이터를 받느라 오래 걸려요.')));
   return (ratio: number, text: string) => { bar.value = ratio; label.textContent = text; };
 }
 
 async function processPhotos(files: File[], turns: number[], title: string) {
   const engine = getEngine(engineName());
+  setBack(null);
   const set = progressScreen('글자 읽는 중');
   try {
     const blocks = [];
@@ -127,11 +162,24 @@ async function processPdf(file: File) {
   }
 }
 
+async function processEpub(file: File) {
+  const set = progressScreen('전자책 여는 중');
+  try {
+    set(0.3, '글자 꺼내는 중');
+    await new Promise((r) => setTimeout(r, 30)); // 안내 글자가 화면에 먼저 보이게
+    const book = await readEpub(file);
+    await finish({ title: book.title || file.name.replace(/\.epub$/i, ''), source: 'epub', pages: book.chapters.length, blocks: book.blocks, chapters: book.chapters, originalText: book.original, engine: 'free' });
+  } catch (e) {
+    showHome(e instanceof Error ? e.message : '전자책을 열지 못했어요.');
+  }
+}
+
 async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'> & { explanations?: Explanation[] }) {
   if (d.blocks.length === 0) return showHome('글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
   const doc: Doc = { ...d, id: newId(), createdAt: new Date().toISOString(), explanations: d.explanations ?? [] };
   await saveDoc(doc);
-  showDoc(doc.id);
+  void navigator.storage?.persist?.(); // 저장 공간이 모자라도 브라우저가 책을 지우지 않게 부탁한다
+  openDoc(doc.id);
 }
 
 // ---- 설정 ----
@@ -151,12 +199,25 @@ async function showSettings() {
   const modelSel = h('select', { 'aria-label': '모델', style: 'font:inherit;padding:8px;border-radius:10px;width:100%' },
     ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === chosenModel) o.selected = true; return o; }));
   modelSel.addEventListener('change', () => { chosenModel = modelSel.value as ModelId; });
+  const own = h('input', { type: 'color', 'aria-label': '책장 색 직접 고르기' });
+  own.value = shelfColor();
+  const shelf = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '책장 색' },
+    ...SHELF_COLORS.map((c) => h('button', { role: 'radio', 'data-color': c.bg, onclick: () => pickShelf(c.bg) }, h('i', { style: `background:linear-gradient(${c.bg} 72%, ${shelfLook(c.bg).shelf} 72% 84%, ${c.bg} 84%)` }), c.name)));
+  const pickShelf = (c: string) => {
+    setShelfColor(c);
+    applyShelfColor(c);
+    own.value = c;
+    shelf.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === c)));
+  };
+  own.addEventListener('input', () => pickShelf(own.value));
+  pickShelf(shelfColor());
   const docs = await listDocs();
   const total = sumUsd(docs.flatMap((d) => d.usage ?? []));
   const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
 
   screen(
     h('header', {}, backButton(() => showHome()), h('h1', {}, '설정')),
+    h('div', { class: 'card' }, h('b', {}, '책장 색'), shelf, h('div', { class: 'own' }, h('label', {}, own, '직접 고르기'))),
     h('div', { class: 'card' },
       h('b', {}, '워터마크 이름'),
       h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
@@ -182,7 +243,32 @@ async function showSettings() {
   );
 }
 
-// ---- 보기 ----
+// ---- 읽기 ----
+async function openDoc(id: string) {
+  const doc = await getDoc(id);
+  if (!doc) return showHome('문서를 찾지 못했어요.');
+  showReader(doc, {
+    screen,
+    backButton: backButton(() => showHome()),
+    save: saveDoc,
+    decorate: () => showDoc(id),
+    cover: () => void editCover(id),
+    remove: async () => {
+      if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
+      await deleteDoc(id);
+      setReadingPlace(id, null);
+      showHome();
+    },
+  });
+}
+
+async function editCover(id: string) {
+  const doc = await getDoc(id);
+  if (!doc) return showHome('문서를 찾지 못했어요.');
+  showCoverEditor(doc, { screen, backButton, save: async (next) => { await saveDoc(next); await showHome(); }, cancel: () => void openDoc(id) });
+}
+
+// ---- 꾸며서 인쇄 ----
 async function showDoc(id: string, a4 = false) {
   const doc = await getDoc(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
@@ -191,37 +277,16 @@ async function showDoc(id: string, a4 = false) {
   const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
   const setTheme = async (t: ThemeId) => { await saveDoc({ ...doc, theme: t }); showDoc(id, a4); };
   screen(
-    h('header', { class: 'no-print' }, backButton(() => showHome()), h('h1', {}, doc.title)),
+    h('header', { class: 'no-print' }, backButton(() => void openDoc(id)), h('h1', {}, doc.title)),
     h('div', { class: 'no-print toolbar' },
       h('div', { class: 'row', role: 'radiogroup', 'aria-label': '테마' },
         ...THEMES.map((t) => h('button', { role: 'radio', 'aria-checked': String(t.id === theme), class: t.id === theme ? 'chip on' : 'chip', onclick: () => setTheme(t.id),
           style: `--chip:${t.vars['--t-accent']}` }, h('i', {}), t.name))),
       h('div', { class: 'row' },
-        h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '📱 화면 보기' : '📄 A4 보기'),
-        h('button', { class: 'chip', onclick: () => print() }, '🖨 인쇄'),
-        h('button', { class: 'chip', onclick: () => showCoverEditor(doc, {
-          screen,
-          save: async (next) => { await saveDoc(next); await showHome(); },
-          cancel: () => void showDoc(id, a4),
-        }) }, doc.cover ? '표지 바꾸기' : '표지 만들기'),
-        h('span', { class: 'muted', 'data-testid': 'doc-meta' }, `${doc.engine === 'claude' ? '유료 엔진 (Claude)' : '무료 엔진 (Tesseract)'} · ${doc.pages}쪽${doc.usage?.length ? ' · 비용 ' + formatCost(sumUsd(doc.usage), krwPerUsd()) : ''}`))),
-    verifyBox(doc.originalText, shownText(page)),
+        h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '화면 보기' : 'A4 보기'),
+        h('button', { class: 'chip', onclick: () => print() }, '인쇄'),
+        h('span', { class: 'muted', 'data-testid': 'doc-meta' }, `${doc.source === 'epub' ? '전자책' : doc.engine === 'claude' ? '유료 엔진 (Claude)' : '무료 엔진 (Tesseract)'} · ${lengthLabel(doc)}${doc.usage?.length ? ' · 비용 ' + formatCost(sumUsd(doc.usage), krwPerUsd()) : ''}`))),
+    verifyBox(doc.originalText, verify(doc.originalText ?? '', shownText(page))),
     sheet,
-    h('div', { class: 'row no-print', style: 'margin-top:14px' },
-      h('button', { onclick: async () => { if (confirm('이 문서를 지울까요?')) { await deleteDoc(doc.id); showHome(); } } }, '🗑 지우기')),
   );
-}
-
-// ---- 원문 대조 (F8) ----
-function verifyBox(original: string | undefined, shown: string): HTMLElement {
-  if (original === undefined) return h('div', { class: 'verify no-print muted' }, '원문 대조: 원문 기록이 없는 예전 문서예요.');
-  const r = verify(original, shown);
-  if (r.ok) return h('div', { class: 'verify ok no-print', 'data-testid': 'verify' }, `✅ 원문 대조: 글자가 원문과 같아요 (${r.sentences}문장)`);
-  const label = { missing: '빠짐', added: '더해짐', changed: '바뀜' } as const;
-  return h('details', { class: 'verify bad no-print', 'data-testid': 'verify' },
-    h('summary', {}, `⚠ 원문 대조: 원문과 다른 곳 ${r.changes.length}군데`),
-    h('ul', {}, ...r.changes.map((c) => h('li', {},
-      h('b', {}, label[c.kind] + ' '),
-      c.original ? h('div', {}, '원문: ', h('del', {}, c.original)) : null,
-      c.shown ? h('div', {}, '화면: ', h('ins', {}, c.shown)) : null))));
 }

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>책꾸 아이콘 시안</title>
+<meta name="claude:search" content="책꾸 앱의 아이콘 시안 여섯 개를 비교하는 페이지. 아이콘을 누르면 폰 홈 화면에 놓인 모습과 작은 크기, 동그란 모양을 볼 수 있다.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#17181c;font:16px/1.6 'Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:28px 16px 48px}
+h1{font:400 clamp(34px,5vw,48px)/1.1 'Black Han Sans',sans-serif;margin:0 0 6px}p{margin:0}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:36px;margin-top:26px;align-items:start}
+.list{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px;align-items:start}
+.list button{font:inherit;color:inherit;border:0;background:none;padding:0;text-align:left;cursor:pointer}
+.list svg{width:100%;height:auto;display:block;border-radius:23%}
+.list b{display:block;font-size:18px;margin-top:12px}.list span{font-size:14px;display:block;line-height:1.5}
+button[aria-pressed=true] svg{outline:4px solid #17181c;outline-offset:4px}
+button:focus-visible{outline:3px solid #2447e6;outline-offset:8px}
+.ph{height:560px;border:8px solid #101114;border-radius:38px;background:#bcd3dd;position:sticky;top:16px;padding:44px 20px 20px;display:flex;flex-direction:column;justify-content:space-between}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 14px;text-align:center;font-size:12px}
+.apps svg,.apps i{display:block;width:100%;aspect-ratio:1;height:auto;border-radius:23%;margin-bottom:4px}.apps i{background:#ffffff80}
+.big{display:flex;align-items:end;gap:18px;background:#fff;border-radius:24px;padding:16px}.big figure{margin:0;font-size:12px;text-align:center}.big svg{display:block;margin:0 auto 4px}
+.end{margin-top:36px;max-width:68ch}.end b{font-size:20px}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}.ph{position:static;width:min(340px,100%);margin:auto}}
+@media(max-width:560px){.list{grid-template-columns:1fr 1fr}}
+</style></head><body><main>
+<h1>책꾸 아이콘 시안</h1><p>아이콘을 누르면 폰 홈 화면에 놓인 모습을 볼 수 있어요.</p>
+<div class="wrap"><div class="list"></div><div class="ph" aria-live="polite"></div></div>
+<div class="end"><b>추천은 1번 메롱 책</b><p>작게 줄여도 얼굴이 바로 보이고, 책갈피를 혀로 바꾼 모양이라 기억에 남습니다. 표지 색을 바꾸는 앱이라 얼굴은 그대로 두고 색만 갈아입힐 수도 있어요. 더 차분한 쪽이 좋으면 2번 띠지가 지금 앱 디자인과 가장 잘 맞습니다.</p></div>
+</main><script>{
+const K='#17181c';
+const A=[
+['메롱 책','책갈피가 혀가 된 책 얼굴','<path fill="#ffd21f" d="M0 0h512v512H0z"/><g transform="translate(256 256) scale(1.14) translate(-256 -263)"><path fill="#1a35b5" d="M122 128a36 36 0 0 1 36-36h232v288h-14v40h14v18H158a36 36 0 0 1-36-36z"/><path fill="#fff" d="M158 380h222v40H158a20 20 0 0 1 0-40z"/><path fill="#2447e6" d="M164 92h226v288H164z"/><circle cx="226" cy="190" r="20" fill="#fff"/><circle cx="332" cy="190" r="20" fill="#fff"/><path fill="#ff5a4d" d="M254 256h54v100l-27-23-27 23z"/><path d="M214 238q65 48 130 0" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/></g>'],
+['띠지','새 띠지를 두른 표지. 지금 디자인과 한 식구','<path fill="#2447e6" d="M0 0h512v512H0z"/><path fill="#1a35b5" d="M0 0h70v512H0z"/><circle cx="292" cy="172" r="76" fill="#fff"/><path fill="#ffd21f" d="M0 292h512v128H0z"/><path fill="#e0b400" d="M0 292h70v128H0z"/><path d="M132 336h232M132 376h148" stroke="#17181c" stroke-width="18"/>'],
+['글자 책꾸','이름이 그대로 보이는 글자 아이콘','<path fill="#f0432b" d="M0 0h512v512H0z"/><path fill="#c9331e" d="M0 0h60v512H0z"/><text x="284" y="318" text-anchor="middle" font-family="Black Han Sans" font-size="206" fill="#fff">책꾸</text><path d="M108 372q44-34 88 0t88 0 88 0 88 0" fill="none" stroke="#ffd21f" stroke-width="24"/>'],
+['스티커 붙인 책','별 스티커를 붙인 책','<path fill="#ffb3cf" d="M0 0h512v512H0z"/><g transform="rotate(-8 256 256)"><path fill="#fff" d="M142 96h252v328H142z"/><path fill="#0f8a6d" d="M128 84h252v328H128z"/><path fill="#0a6d56" d="M128 84h40v328h-40z"/><path fill="#fff" d="M210 130h128v26H210zM210 174h84v20h-84z"/></g><path fill="#ffd21f" stroke="#fff" stroke-width="20" stroke-linejoin="round" paint-order="stroke" d="M330 240l27 57 63 8-46 43 12 62-56-31-55 31 12-62-46-43 62-8z"/>'],
+['꾸민 책등','무늬가 다른 책 세 권','<path fill="#17181c" d="M0 0h512v512H0z"/><path fill="#ffd21f" d="M108 128h88v284h-88z"/><path fill="#f0432b" d="M108 176h88v28h-88zM108 224h88v28h-88z"/><path fill="#a9d8ff" d="M208 92h96v320h-96z"/><g fill="#2447e6"><circle cx="256" cy="150" r="20"/><circle cx="256" cy="216" r="20"/><circle cx="256" cy="282" r="20"/></g><g transform="rotate(12 360 412)"><path fill="#ffb3cf" d="M328 128h76v284h-76z"/><path fill="#fff" d="M328 300h76v56h-76z"/></g>'],
+['형광펜 책','펼친 책에 형광펜 한 줄','<path fill="#0f8a6d" d="M0 0h512v512H0z"/><path fill="#fff" d="M256 158q-72-46-168-34v252q96-12 168 34z"/><path fill="#e4ebe8" d="M256 158q72-46 168-34v252q-96-12-168 34z"/><path d="M124 190q50-2 96 18M124 316q50-2 96 18M292 208q46-20 96-18M292 334q46-20 96-18" fill="none" stroke="#17181c" stroke-width="14"/><path d="M112 252q62-4 112 20M288 272q50-24 112-20" fill="none" stroke="#ffd21f" stroke-width="42"/>']];
+const svg=(i,w)=>'<svg viewBox="0 0 512 512"'+(w?' width="'+w+'" height="'+w+'"':'')+' aria-hidden="true">'+A[i][2]+'</svg>';
+const L=document.querySelector('.list'),H=document.querySelector('.ph');
+L.innerHTML=A.map((a,i)=>'<button data-i="'+i+'">'+svg(i)+'<b>'+(i+1)+'. '+a[0]+'</b><span>'+a[1]+'</span></button>').join('');
+const set=i=>{[...L.children].forEach((b,j)=>b.setAttribute('aria-pressed',i==j));
+H.innerHTML='<div class="apps">'+[0,1,2,3,4,5,6,7].map(k=>k==5?'<div>'+svg(i)+'책꾸</div>':'<div><i></i></div>').join('')+'</div><div class="big"><figure>'+svg(i,96).replace('<svg','<svg style="border-radius:50%"')+'동그란 폰</figure><figure>'+svg(i,48).replace('<svg','<svg style="border-radius:23%"')+'작게</figure><figure>'+svg(i,24).replace('<svg','<svg style="border-radius:23%"')+'아주 작게</figure></div>'};
+L.onclick=e=>{const b=e.target.closest('button');if(b){set(+b.dataset.i);if(innerWidth<=860)H.scrollIntoView({behavior:'smooth',block:'center'})}};set(0);
+}</script></body></html>

@@ -36,7 +36,17 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
       case 'code': root.append(h('pre', {}, b.text)); break;
       case 'math': root.append(h('div', { class: 'math' }, b.text)); break;
       case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;
-      case 'figure': root.append(h('p', { class: 'fig' }, b.caption)); break; // "[그림]" 표시는 CSS로 (원문 대조에 안 섞이게)
+      case 'figure': {
+        const fig = h('p', { class: b.image ? 'pic' : 'fig' }, b.caption);
+        if (b.image) {
+          const url = URL.createObjectURL(b.image);
+          const img = h('img', { src: url, alt: '책 속 그림' });
+          img.addEventListener('load', () => URL.revokeObjectURL(url));
+          fig.append(img);
+        }
+        root.append(fig);
+        break;
+      } // "[그림]" 표시는 CSS로 (원문 대조에 안 섞이게)
     }
     for (const text of explainAfter.get(i) ?? []) root.append(h('aside', { class: 'explain' }, text));
   }

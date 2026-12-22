@@ -7,20 +7,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: '교재꾸미기',
-        short_name: '교재꾸미기',
+        name: '책꾸',
+        short_name: '책꾸',
         description: '교재 사진과 PDF를 읽기 좋게 꾸며 책장에 꽂아 두는 앱',
         lang: 'ko',
         start_url: '.',
         display: 'standalone',
-        background_color: '#ffffff',
+        background_color: '#e2e8ec',
         theme_color: '#ffffff',
-        // 안드로이드 설치용 PNG(192·512)와 SVG
+        // 안드로이드 설치용 PNG(192·512)와 SVG. 아이콘을 바꿀 때는 파일 이름도 바꾼다 (폰에 저장된 옛 아이콘을 피하려고)
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'chaekku-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'chaekku-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'chaekku-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'chaekku.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
         ],
       },
       workbox: {

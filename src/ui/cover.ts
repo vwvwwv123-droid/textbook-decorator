@@ -44,6 +44,7 @@ function paintArt(map: Uint8Array, color: { bg: string; pop: string }): HTMLCanv
 
 export interface CoverScreens {
   screen: (...children: (Node | string | null)[]) => void;
+  backButton: (go: () => void) => HTMLElement;
   save: (doc: Doc) => Promise<void>;
   /** 저장하지 않고 돌아가기 */
   cancel: () => void;
@@ -79,17 +80,18 @@ export function showCoverEditor(doc: Doc, ui: CoverScreens): void {
       bg.input.value = cover.bg;
       pop.input.value = cover.pop;
     };
-    const file = photoInput((f) => void crop(f));
+    const file = photoInput((f) => void crop(f)), camera = photoInput((f) => void crop(f), true);
     draw();
     ui.screen(
-      h('header', {}, h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick: ui.cancel }, icon('back')), h('h1', {}, '표지 고르기')),
+      h('header', {}, ui.backButton(ui.cancel), h('h1', {}, '표지 고르기')),
       error ? h('div', { class: 'error', role: 'alert' }, error) : null,
-      preview, file,
-      h('button', { class: 'wide', onclick: () => file.click() }, icon('camera'), cover.art ? '표지 사진 다시 넣기' : '책 표지 사진으로 만들기'),
+      h('div', { class: 'cover-edit' }, h('div', {}, preview, file, camera,
+      h('button', { class: 'wide', onclick: () => camera.click() }, icon('camera'), '책 표지 찍기'),
+      h('button', { class: 'wide', onclick: () => file.click() }, '표지 사진 고르기')), h('div', {},
       h('label', { class: 'field-label' }, '책 제목', name),
       swatches,
       h('div', { class: 'own' }, bg.el, pop.el),
-      h('button', { class: 'wide primary', onclick: () => void ui.save({ ...doc, title: title.trim() || doc.title, cover }) }, '이 표지로 하기'),
+      h('button', { class: 'wide primary', onclick: () => void ui.save({ ...doc, title: title.trim() || doc.title, cover }) }, '이 표지로 하기'))),
     );
   }
 
@@ -137,7 +139,7 @@ export function showCoverEditor(doc: Doc, ui: CoverScreens): void {
 
     place();
     ui.screen(
-      h('header', {}, h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick: () => palette() }, icon('back')), h('h1', {}, '표지 찍기')),
+      h('header', {}, ui.backButton(() => palette()), h('h1', {}, '표지 찍기')),
       frame,
       h('label', { class: 'field-label' }, '네모를 끌어 그림 부분에 맞춰 주세요', size),
       h('label', { class: 'field-label' }, '책 제목', name), hint,
@@ -154,8 +156,8 @@ export function showCoverEditor(doc: Doc, ui: CoverScreens): void {
   palette();
 }
 
-function photoInput(onPick: (f: File) => void): HTMLInputElement {
-  const input = h('input', { type: 'file', accept: 'image/*', class: 'hidden', 'data-testid': 'cover-input' });
+function photoInput(onPick: (f: File) => void, camera = false): HTMLInputElement {
+  const input = h('input', { type: 'file', accept: 'image/*', class: 'hidden', 'data-testid': camera ? 'cover-camera' : 'cover-input', ...(camera ? { capture: 'environment' } : {}) });
   input.addEventListener('change', () => { const f = input.files?.[0]; if (f) onPick(f); });
   return input;
 }

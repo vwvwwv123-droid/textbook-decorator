@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { decodeHidden } from '../src/domain/watermark';
+import { add, more } from './app';
 import { makePdf } from './pdf';
 
 async function addDoc(page: import('@playwright/test').Page) {
   await page.goto('/');
   const pdf = makePdf(['3.5 Consistent Hashing', '', 'Consistent hashing spreads data across nodes.', '', 'function getNode(key) {', 'return 1;', '}']);
-  await page.getByTestId('pdf-input').setInputFiles({ name: 'hashing.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await add(page, 'pdf', { name: 'hashing.pdf', mimeType: 'application/pdf', buffer: pdf });
+  await more(page, '테마·A4·인쇄');
   await expect(page.locator('.doc .num')).toHaveText('3.5');
 }
 
@@ -16,6 +18,7 @@ test('테마 바꾸기 → 다시 열어도 유지 (F5)', async ({ page }) => {
   await expect(page.locator('.doc')).toHaveAttribute('data-theme', 'night');
   await page.reload();
   await page.getByRole('button', { name: /hashing/ }).click();
+  await more(page, '테마·A4·인쇄');
   await expect(page.locator('.doc')).toHaveAttribute('data-theme', 'night');
 });
 
@@ -35,7 +38,7 @@ test('워터마크: 이름이 찍히고, 본문 글에 숨은 기기번호 (F7)'
 
 test('A4 보기·인쇄 화면 (F6)', async ({ page }) => {
   await addDoc(page);
-  await page.getByRole('button', { name: '📄 A4 보기' }).click();
+  await page.getByRole('button', { name: 'A4 보기' }).click();
   await expect(page.locator('.sheet.a4')).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('radio', { name: '밤 공부' })).toBeHidden();

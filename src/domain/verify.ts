@@ -25,9 +25,18 @@ export function sentences(text: string): string[] {
 }
 
 export function verify(original: string, shown: string): VerifyResult {
-  const a = sentences(original);
-  const b = sentences(shown);
-  if (normalize(original) === normalize(shown)) return { ok: true, sentences: a.length };
+  let a = sentences(original);
+  let b = sentences(shown);
+  const total = a.length;
+  if (normalize(original) === normalize(shown)) return { ok: true, sentences: total };
+
+  // 앞뒤로 똑같은 부분은 빼고 다른 가운데만 비교한다 (책 한 권도 버티게)
+  let head = 0, tail = 0;
+  while (head < a.length && head < b.length && normalize(a[head]!) === normalize(b[head]!)) head++;
+  while (tail < a.length - head && tail < b.length - head && normalize(a[a.length - 1 - tail]!) === normalize(b[b.length - 1 - tail]!)) tail++;
+  a = a.slice(head, a.length - tail);
+  b = b.slice(head, b.length - tail);
+  if (a.length * b.length > 20_000_000) return { ok: false, sentences: total, changes: [{ kind: 'changed', original: a[0], shown: b[0] }] };
 
   // 문장 목록끼리 가장 긴 공통 부분(LCS)을 찾아, 빠진 문장·더해진 문장을 고른다
   const na = a.map(normalize), nb = b.map(normalize);
@@ -51,5 +60,5 @@ export function verify(original: string, shown: string): VerifyResult {
     if (c.kind === 'missing' && next?.kind === 'added') { changes.push({ kind: 'changed', original: c.original, shown: next.shown }); k++; }
     else changes.push(c);
   }
-  return { ok: false, sentences: a.length, changes };
+  return { ok: false, sentences: total, changes };
 }

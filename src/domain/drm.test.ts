@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkPdf } from './drm';
+import { checkPdf, epubIsProtected } from './drm';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -18,5 +18,14 @@ describe('checkPdf (F3)', () => {
   });
   it('PDF가 아니면 거절', () => {
     expect(checkPdf(enc('hello'))).toEqual({ ok: false, reason: 'not-pdf' });
+  });
+});
+
+describe('EPUB 보호 감지', () => {
+  const xml = (alg: string) => `<encryption><enc:EncryptedData><enc:EncryptionMethod Algorithm="${alg}"/></enc:EncryptedData></encryption>`;
+  it('본문 암호는 거절, 글꼴만 가린 것은 통과', () => {
+    expect(epubIsProtected(xml('http://www.w3.org/2001/04/xmlenc#aes256-cbc'))).toBe(true);
+    expect(epubIsProtected(xml('http://www.idpf.org/2008/embedding'))).toBe(false);
+    expect(epubIsProtected('<encryption/>')).toBe(false);
   });
 });

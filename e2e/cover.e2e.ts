@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { add, home, more } from './app';
 import { makePdf } from './pdf';
 
 test('표지: 사진 → 색면 표지 → 색 고르기 → 책장, 다시 열어도 유지', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByTestId('pdf-input').setInputFiles({ name: 'hashing.pdf', mimeType: 'application/pdf', buffer: makePdf(['3.5 Consistent Hashing', '', 'Consistent hashing spreads data across nodes.']) });
-  await page.getByRole('button', { name: '표지 만들기' }).click();
+  await add(page, 'pdf', { name: 'hashing.pdf', mimeType: 'application/pdf', buffer: makePdf(['3.5 Consistent Hashing', '', 'Consistent hashing spreads data across nodes.']) });
+  await more(page, '표지 만들기');
 
   // 지어낸 표지 그림
   const png = await page.evaluate(() => {
@@ -33,7 +34,7 @@ test('표지: 사진 → 색면 표지 → 색 고르기 → 책장, 다시 열�
 
   await page.getByRole('radio', { name: '토마토' }).click();
   await page.getByRole('button', { name: '이 표지로 하기' }).click();
-  await expect(page.getByRole('heading', { name: '내 책장' })).toBeVisible();
+  await home(page);
   await page.reload();
   const book = page.getByRole('button', { name: /처음 만나는 자료구조/ });
   await expect(book.locator('canvas')).toBeVisible();
@@ -42,16 +43,6 @@ test('표지: 사진 → 색면 표지 → 색 고르기 → 책장, 다시 열�
 
   // 표지·제목만 바뀌고 본문은 그대로
   await book.click();
+  await more(page, '원문 확인');
   await expect(page.getByTestId('verify')).toContainText('원문과 같아요');
-  if (process.env.COVER_SHOT) {
-    await page.screenshot({ path: process.env.COVER_SHOT + '_doc.png' });
-    await page.getByRole('button', { name: '뒤로' }).click();
-    for (const name of ['운영체제 요약', '네트워크 기초']) {
-      await page.getByTestId('pdf-input').setInputFiles({ name: name + '.pdf', mimeType: 'application/pdf', buffer: makePdf(['1.1 Sample', '', 'Sample text here.']) });
-      await expect(page.getByTestId('verify')).toBeVisible();
-      await page.getByRole('button', { name: '뒤로' }).click();
-    }
-    await page.waitForTimeout(500);
-    await page.screenshot({ path: process.env.COVER_SHOT + '_home.png' });
-  }
 });
