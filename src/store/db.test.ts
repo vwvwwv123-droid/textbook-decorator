@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newBundle, type OldDoc } from '../domain/book';
 import type { Book } from '../domain/types';
-import { addBook, deleteBook, dropPages, getDoc, listBooks, pagePhoto, patchBook, savePage, setMark, unreadPages } from './db';
+import { addBook, allBundles, deleteBook, dropPages, getDoc, listBooks, pagePhoto, patchBook, savePage, setMark, unreadPages } from './db';
 
 const book = (id: string, createdAt = '2026-12-20T00:00:00Z'): Book => ({ id, title: id, createdAt, source: 'photo', engine: 'free', pages: 2 });
 const bundle = (b: Book) => newBundle(b, [{ reading: { blocks: [{ kind: 'paragraph', text: '본문' }] } }, { photo: new Blob(['사진']), turns: 0 }]);
@@ -23,8 +23,19 @@ describe('기기 DB (N1)', () => {
     await addBook(bundle(book('a')));
     await Promise.all([setMark('a', '1.0:0', { color: 'pink', text: '본문' }), patchBook('a', { theme: 'warm' }), patchBook('a', { place: '1.0:0' })]);
     expect(await getDoc('a')).toMatchObject({ marks: { '1.0:0': 'pink' }, theme: 'warm', place: '1.0:0' });
-    await setMark('a', '1.0:0', null);
-    expect((await getDoc('a'))?.marks).toEqual({});
+    // 형광펜과 메모는 한쪽만 바꾸거나 지울 수 있고, 둘 다 없으면 기록이 사라진다
+    await setMark('a', '1.0:0', { memo: '중요', text: '본문' });
+    await setMark('a', '1.0:0', { color: null, text: '본문' });
+    expect(await getDoc('a')).toMatchObject({ marks: {}, memos: { '1.0:0': '중요' } });
+    await setMark('a', '1.0:0', { memo: null, text: '본문' });
+    expect((await allBundles())[0]!.marks).toEqual([]);
+  });
+
+  it('최근에 읽은 책이 앞에 온다', async () => {
+    await addBook(bundle(book('a')));
+    await addBook(bundle(book('b', '2026-12-21T00:00:00Z')));
+    await patchBook('a', { readAt: '2026-12-22T00:00:00Z' });
+    expect((await listBooks()).map((b) => b.id)).toEqual(['a', 'b']);
   });
 
   it('쪽을 읽으면 사진을 지우고, 못 읽은 쪽은 사진을 남긴다. 뺄 수도 있다', async () => {

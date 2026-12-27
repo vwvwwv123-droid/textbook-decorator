@@ -81,7 +81,7 @@ export function insertPages(book: Book, pages: PageRecord[], drafts: PageDraft[]
 /** 기록을 모아 화면이 쓰는 책으로 */
 export function assemble({ book, pages, images, marks }: Bundle): Doc {
   const pictures = new Map(images.map((x) => [x.id, x.blob]));
-  const doc: Doc = { ...book, blocks: [], asRead: [], edits: [], trimmed: [], photos: new Map(), notes: [], usage: [], marks: {}, gaps: [] };
+  const doc: Doc = { ...book, blocks: [], asRead: [], edits: [], trimmed: [], photos: new Map(), notes: [], usage: [], marks: {}, memos: {}, gaps: [] };
   const originals: string[] = [], chapters: NonNullable<Doc['chapters']> = [];
   for (const p of [...pages].sort((a, b) => a.order - b.order)) {
     for (const u of p.usage) doc.usage.push(u);
@@ -114,7 +114,11 @@ export function assemble({ book, pages, images, marks }: Bundle): Doc {
   }
   if (originals.length) doc.originalText = originals.join('\n');
   if (chapters.length) doc.chapters = chapters;
-  for (const m of marks) doc.marks[m.id.slice(book.id.length + 1)] = m.color;
+  for (const m of marks) {
+    const at = m.id.slice(book.id.length + 1);
+    if (m.color) doc.marks[at] = m.color;
+    if (m.memo) doc.memos[at] = m.memo;
+  }
   return doc;
 }
 

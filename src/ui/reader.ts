@@ -4,14 +4,16 @@ import { pageOfBlock, sentenceAt } from '../domain/book';
 import { formatCost, sumUsd } from '../domain/cost';
 import { pieces } from '../domain/edit';
 import { PAPERS, sentenceParts, splitSections, toc } from '../domain/reading';
-import type { Doc, Gap, MarkColor, MarkRecord } from '../domain/types';
+import type { Doc, Gap, MarkColor } from '../domain/types';
 import { verify } from '../domain/verify';
+import type { MarkChange } from '../store/db';
 import { firstReading, krwPerUsd, readerLook, setReaderLook, type ReaderLook } from '../store/settings';
 import { h } from './dom';
 import { openEditSheet, openEditsSheet, openPhotoSheet, type EditActions } from './edit';
 import { openGapSheet, pageNames, unread, type GapActions } from './gaps';
 import { icon } from './icons';
 import { openSheet, sheetItem } from './sheet';
+import { openMemoSheet, openReview, openSearchSheet } from './study';
 import { clearToast, toastError } from './toast';
 import { verifyBox } from './verifyBox';
 
@@ -20,8 +22,9 @@ type Block = Doc['blocks'][number];
 export interface ReaderActions extends GapActions, EditActions {
   screen: (...children: Node[]) => void;
   backButton: HTMLElement;
-  mark: (at: string, mark: Omit<MarkRecord, 'id'> | null) => Promise<void>;
-  place: (at: string) => void;
+  mark: (at: string, change: MarkChange) => Promise<void>;
+  /** 읽던 곳과 읽은 정도(0~1) 기억 */
+  place: (at: string, progress: number) => void;
   /** 다시 읽을 때 돈이 드나 */
   paid: boolean;
   /** 쪽 더 넣기. block: 지금 읽는 칸 */
@@ -85,10 +88,10 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   pop.hidden = true;
   const top = h('div', { class: 'r-bar r-top' }, act.backButton, h('b', {}, doc.title), h('button', { class: 'icon-btn', 'aria-label': '더보기', onclick: more }, icon('more')));
   const bottom = h('div', { class: 'r-bar r-bottom' }, part, slider, h('div', { class: 'r-tools' },
-    h('button', { onclick: showToc }, '목차'), h('button', { onclick: showMarks }, '칠한 문장'), h('button', { onclick: showLook }, '글자·배경')));
+    h('button', { onclick: showToc }, '목차'), h('button', { onclick: () => openSearchSheet(doc, (at) => { jump(at); flash(at); }) }, '찾기'), h('button', { onclick: showMarks }, '내 표시'), h('button', { onclick: showLook }, '글자·배경')));
   const first = firstReading(); // 처음 한 번은 아래 여백에 사용법을 적는다. 글을 가리지 않는 자리다
   const root = h('div', { class: 'reader', 'data-testid': 'reader' }, stage,
-    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, first ? '좌우 넘기기 · 가운데 메뉴 · 길게 눌러 형광펜' : ''), count), top, bottom, pop);
+    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, first ? '좌우 넘기기 · 가운데 메뉴 · 길게 눌러 표시' : ''), count), top, bottom, pop);
   root.classList.toggle('first', first);
 
   // ---- 그리기 ----
@@ -122,6 +125,11 @@ export function showReader(initial: Doc, act: ReaderActions): void {
       const m = doc.marks[el.dataset.s!];
       if (m) el.dataset.mark = m; else delete el.dataset.mark;
     });
+    flow.querySelectorAll('.r-memo').forEach((b) => b.remove());
+    flow.querySelectorAll<HTMLElement>('.s').forEach((el) => {
+      const at = el.dataset.s!;
+      if (doc.memos[at]) el.after(h('button', { class: 'r-why r-memo', onclick: () => editMemo(at) }, '메모'));
+    });
   }
 
   // ---- 쪽 나누기 ----
@@ -153,8 +161,17 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     return el ? Math.floor((leftOf(el) + 2) / step) : 0;
   }
 
-  /** 쪽 넘기기. remember: 지금 쪽의 첫 문장을 읽던 곳으로 기억 */
-  function turn(to: number, remember = true) {
+  // 읽은 정도는 글자 수로 센다. 쪽 수는 글자 크기에 따라 달라진다
+  const before: number[] = [];
+  let letters = 0;
+  for (const b of doc.blocks) { before.push(letters); letters += 'text' in b ? b.text.length : 0; }
+  const remember = () => {
+    const end = section === sections.length - 1 && page === pages - 1;
+    act.place(place, end ? 1 : letters ? before[blockOf(place)]! / letters : 0);
+  };
+
+  /** 쪽 넘기기. keep: 지금 쪽의 첫 문장을 읽던 곳으로 기억 */
+  function turn(to: number, keep = true) {
     page = Math.max(0, Math.min(pages - 1, to));
     flow.style.transform = `translateX(-${page * step}px)`;
     view.scrollLeft = 0;
@@ -165,11 +182,11 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     slider.disabled = pages < 2;
     const title = sections[section]!.title;
     part.textContent = sections.length > 1 ? `${title ? title + ' · ' : ''}전체 ${sections.length}부분 중 ${section + 1}` : title;
-    if (!remember) return;
+    if (!keep) return;
     const all = [...flow.querySelectorAll<HTMLElement>('[data-s]')];
     // 이 쪽에서 시작하는 첫 문장. 없으면(긴 문장이 이어지는 쪽) 바로 앞 문장
     const here = all.find((el) => leftOf(el) + 2 >= page * step) ?? all[all.length - 1];
-    if (here) { place = here.dataset.s!; act.place(place); }
+    if (here) { place = here.dataset.s!; remember(); }
   }
 
   function move(by: 1 | -1) {
@@ -187,8 +204,15 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     draw(Math.max(0, sections.findIndex((s) => block >= s.from && block < s.to)));
     place = at;
     layout();
-    act.place(place);
+    remember();
     root.classList.remove('open');
+  }
+
+  /** 찾은 문장을 잠깐 짚어 준다 */
+  function flash(at: string) {
+    const el = find(at);
+    el?.classList.add('flash');
+    setTimeout(() => el?.classList.remove('flash'), 2500);
   }
 
   // ---- 누르기 ----
@@ -244,17 +268,35 @@ export function showReader(initial: Doc, act: ReaderActions): void {
       pop.hidden = true;
       stage.focus({ preventScroll: true }); // 누른 버튼이 사라져서, 돌려놓지 않으면 화살표 키가 듣지 않는다
       // 저장하지 못했으면 화면도 되돌린다. 칠해진 채로 두면 저장된 줄 안다
-      try { await act.mark(key, color && { color, text }); } catch (e) { paint(before); toastError(e); }
+      try { await act.mark(key, { color, text }); } catch (e) { paint(before); toastError(e); }
     };
     pop.replaceChildren(
       ...pens.map((m) => h('button', { 'aria-label': `${m.name} 형광펜`, onclick: () => void set(m.id) }, h('i', { 'data-pen': m.id }))),
       ...(doc.marks[key] ? [h('button', { onclick: () => void set(null) }, '지움')] : []),
+      pens.length ? h('button', { class: 'fix', onclick: () => { pop.hidden = true; editMemo(key); } }, '메모') : '',
       h('button', { class: 'fix', onclick: () => { pop.hidden = true; openEditSheet(doc, id, Number(nth), piece, placeWithout(id, piece), act); } }, '고치기'));
     pop.hidden = false;
     const visible = [...s.getClientRects()].filter((r) => r.right > 0 && r.left < root.clientWidth);
     const above = Math.min(...visible.map((r) => r.top)) - pop.offsetHeight - 8, below = Math.max(...visible.map((r) => r.bottom)) + 8;
     pop.style.top = `${above > 8 ? above : Math.min(below, root.clientHeight - pop.offsetHeight - 8)}px`;
     pop.style.left = `${Math.max(8, Math.min(root.clientWidth - pop.offsetWidth - 8, x - pop.offsetWidth / 2))}px`;
+  }
+
+  function editMemo(at: string) {
+    const text = sentenceAt(doc.blocks[blockOf(at)], Number(at.split(':')[1])) ?? '';
+    const put = (memo: string | null) => {
+      const memos = { ...doc.memos };
+      if (memo) memos[at] = memo; else delete memos[at];
+      doc = { ...doc, memos };
+      paintMarks();
+      layout(); // 「메모」 단추만큼 줄이 밀릴 수 있다
+    };
+    const old = doc.memos[at] ?? null;
+    openMemoSheet(text, old ?? '', async (memo) => {
+      clearToast();
+      put(memo);
+      try { await act.mark(at, { memo, text }); } catch (e) { put(old); toastError(e); }
+    });
   }
 
   /** 고친 뒤 돌아올 곳. 칸이 통째로 빠질 수 있으면 옆 칸으로 */
@@ -271,16 +313,18 @@ export function showReader(initial: Doc, act: ReaderActions): void {
       : [h('p', {}, '이 책에서는 제목을 찾지 못했어요.')], 'reading');
   }
 
+  /** 형광펜과 메모를 책 순서대로 */
   function showMarks() {
     const sentence = (k: string) => Number(k.split(':')[1]);
-    const keys = Object.keys(doc.marks).sort((a, b) => blockOf(a) - blockOf(b) || sentence(a) - sentence(b));
-    openSheet('칠한 문장', (close) => {
-      const items = keys.flatMap((k) => {
-        const text = sentenceAt(doc.blocks[blockOf(k)], sentence(k));
-        return text ? [sheetItem(h('span', { class: 's', 'data-mark': doc.marks[k]! }, text), () => { close(); jump(k); })] : [];
-      });
-      return items.length ? items : [h('p', {}, '아직 칠한 문장이 없어요. 문장을 길게 누르면 형광펜이 나와요.')];
-    }, 'reading');
+    const items = [...new Set([...Object.keys(doc.marks), ...Object.keys(doc.memos)])]
+      .filter((k) => order.has(k.split(':')[0]!))
+      .sort((a, b) => blockOf(a) - blockOf(b) || sentence(a) - sentence(b))
+      .flatMap((at) => { const text = sentenceAt(doc.blocks[blockOf(at)], sentence(at)); return text ? [{ at, text, color: doc.marks[at], memo: doc.memos[at] }] : []; });
+    const colored = items.filter((x) => x.color);
+    openSheet('내 표시', (close) => items.length ? [
+      colored.length ? h('button', { class: 'wide primary', onclick: () => { close(); openReview(colored); } }, `칠한 문장으로 복습 (${colored.length})`) : null,
+      ...items.map((x) => sheetItem(h('span', {}, h('span', { class: 's', ...(x.color ? { 'data-mark': x.color } : {}) }, x.text), x.memo ? h('span', { class: 'memo-line' }, x.memo) : null), () => { close(); jump(x.at); })),
+    ] : [h('p', {}, '아직 표시한 문장이 없어요. 문장을 길게 누르면 형광펜과 메모가 나와요.')], 'reading');
   }
 
   function more() {
@@ -340,6 +384,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   const block = blockOf(place);
   draw(Math.max(0, sections.findIndex((s) => block >= s.from && block < s.to)));
   layout();
+  remember(); // 연 때를 남겨 책장 맨 앞에 오게 한다
   const watch = new ResizeObserver(() => { if (root.isConnected) layout(); else { watch.disconnect(); urls.forEach((u) => URL.revokeObjectURL(u)); } });
   watch.observe(root);
   // 글꼴이 늦게 도착하면 줄 길이가 달라진다

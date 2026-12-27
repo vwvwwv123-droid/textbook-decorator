@@ -60,7 +60,7 @@ test('백업: 데이터를 모두 지워도 책·형광펜·표지·그림·읽�
   await book.click();
   await expect(fresh.getByTestId('page-count')).toHaveText(/^[2-9] /); // 화면 크기가 달라 쪽 번호는 다를 수 있다
   await openBars(fresh);
-  await fresh.getByRole('button', { name: '칠한 문장' }).click();
+  await fresh.getByRole('button', { name: '내 표시' }).click();
   await expect(fresh.getByRole('dialog').locator('[data-mark=pink]')).toHaveCount(1);
   await fresh.getByRole('button', { name: '닫기' }).click();
   await fresh.getByRole('button', { name: '목차' }).click();

@@ -67,7 +67,7 @@ test('읽기: 넘기기 → 형광펜 → 다시 열면 읽던 곳', async ({ pa
   await expect(page.locator('.flow [data-mark=pink]')).toHaveCount(1);
   expect(await count(page)).toMatch(/^3 \/ /);
   await openBars(page);
-  await page.getByRole('button', { name: '칠한 문장' }).click();
+  await page.getByRole('button', { name: '내 표시' }).click();
   await expect(page.getByRole('dialog').locator('[data-mark=pink]')).toHaveCount(1);
 });
 

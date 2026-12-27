@@ -1,5 +1,5 @@
 // 테스트에서 함께 쓰는 화면 조작
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 
@@ -35,3 +35,13 @@ export async function setting(page: Page, row: '책장 색' | '백업' | '워터
 }
 
 export const home = (page: Page) => expect(page.getByRole('heading', { name: '책꾸' })).toBeVisible();
+
+/** 문장을 길게 누른다 */
+export async function hold(page: Page, s: Locator) {
+  const box = (await s.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 8);
+  await page.mouse.down();
+  await expect(page.getByRole('button', { name: '고치기' })).toBeVisible();
+  await page.mouse.up();
+}
+export const sentence = (page: Page, text: string) => page.locator('.flow [data-s]', { hasText: text });

@@ -43,6 +43,8 @@ export interface Book {
   paper?: PaperLook;
   /** 책장에 보이는 표지. 없으면 기본 표지 */
   cover?: Cover;
+  /** 읽은 정도 (0~1). 책장에 얇은 선으로 보인다 */
+  progress?: number;
   /** 읽던 곳: "칸 번호:문장 순서" */
   place?: string;
   /** false면 읽은 뒤 교재 사진을 남기지 않는다 */
@@ -81,8 +83,8 @@ export interface PageRecord {
 }
 /** 전자책 그림, 교재 사진. 사진은 다 읽으면 줄여서 남긴다 */
 export interface ImageRecord { id: string; blob: Blob }
-/** 형광펜. 글과 따로 저장해 원문을 건드리지 않는다. text는 칠한 글자 */
-export interface MarkRecord { id: string; color: MarkColor; text: string }
+/** 문장에 한 표시: 형광펜과 메모. 둘 중 하나는 있다. 글과 따로 저장해 원문을 건드리지 않는다. text는 표시한 문장 */
+export interface MarkRecord { id: string; color?: MarkColor; memo?: string; text: string }
 
 /** 책 한 권을 이루는 기록 전부 */
 export interface Bundle { book: Book; pages: PageRecord[]; images: ImageRecord[]; marks: MarkRecord[] }
@@ -110,5 +112,7 @@ export interface Doc extends Book {
   chapters?: { block: number; title: string }[];
   /** "칸 번호:문장 순서" → 색 */
   marks: Record<string, MarkColor>;
+  /** "칸 번호:문장 순서" → 메모 */
+  memos: Record<string, string>;
   gaps: Gap[];
 }

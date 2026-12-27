@@ -19,6 +19,10 @@ describe('editPiece (B1)', () => {
     expect(editPiece(page, marks([2, '셋이다.']), '1.0', 0, '하나. 다.').marks).toEqual(marks([3, '셋이다.']));
     expect(editPiece(page, marks([2, '셋이다.']), '1.0', 0, '하나다').marks).toEqual(marks([1, '셋이다.']));
   });
+  it('메모도 함께 옮긴다', () => {
+    const memo: BlockMarks = new Map([[2, { memo: '외우기', text: '셋이다.' }]]);
+    expect(editPiece(page, memo, '1.0', 0, '하나. 다.').marks).toEqual(new Map([[3, { memo: '외우기', text: '셋이다.' }]]));
+  });
   it('비우면 그 문장과 형광펜을 뺀다', () => {
     const r = editPiece(page, marks([0, '하나다.'], [1, '둘이다.']), '1.0', 0, ' ');
     expect(text(r.page)).toBe('둘이다. 셋이다.');

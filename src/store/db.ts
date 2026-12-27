@@ -4,7 +4,7 @@
 import { assemble, fromOldDoc, insertPages, markId, pageId, pageOfBlock, photoId, type OldDoc, type PageDraft } from '../domain/book';
 import type { UsageRecord } from '../domain/cost';
 import type { BlockMarks, Edited } from '../domain/edit';
-import type { Book, Bundle, Doc, ImageRecord, MarkRecord, PageRecord } from '../domain/types';
+import type { Book, Bundle, Doc, ImageRecord, MarkColor, MarkRecord, PageRecord } from '../domain/types';
 import { oldReadingPlace } from './settings';
 
 const DB_NAME = 'textbook-decorator';
@@ -23,6 +23,8 @@ function explain(e: unknown): StoreError {
 }
 
 type Store = (name: string) => IDBObjectStore;
+/** 읽은 값을 받아 이어서 할 일. 그 안에서 난 오류도 진짜 이유(저장 공간 부족 등)가 밖으로 나간다 */
+type Then = <T>(req: IDBRequest, next: (value: T) => void) => void;
 
 function putBundle(store: Store, b: Bundle) {
   store('books').put(b.book);
@@ -58,7 +60,7 @@ function open(): Promise<IDBDatabase> {
 }
 
 /** 한 묶음으로 처리한다. 하나라도 실패하면 모두 없던 일이 된다. fn은 끝난 뒤 결과를 꺼내는 함수를 돌려준다 */
-async function run<T>(mode: IDBTransactionMode, fn: (store: Store) => () => T): Promise<T> {
+async function run<T>(mode: IDBTransactionMode, fn: (store: Store, then: Then) => () => T): Promise<T> {
   let db: IDBDatabase | undefined;
   try {
     const opened = db = await open();
@@ -66,13 +68,11 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: Store) => () => T): 
       const tx = opened.transaction([...opened.objectStoreNames], mode);
       tx.onerror = (e) => reject((e.target as IDBRequest).error ?? tx.error);
       tx.onabort = () => reject(tx.error);
-      try {
-        const result = fn((name) => tx.objectStore(name));
+      const guard = (work: () => void) => { try { work(); } catch (e) { reject(e); tx.abort(); } };
+      guard(() => {
+        const result = fn((name) => tx.objectStore(name), (req, next) => { req.onsuccess = () => guard(() => next(req.result)); });
         tx.oncomplete = () => resolve(result());
-      } catch (e) {
-        reject(e);
-        tx.abort();
-      }
+      });
     });
   } catch (e) {
     throw explain(e);
@@ -86,9 +86,11 @@ const nothing = () => undefined;
 const partsOf = (book: string) => IDBKeyRange.bound(book + '/', book + '0', false, true);
 
 // ---- 책 ----
+/** 최근에 읽은 책이 앞에 온다 */
 export async function listBooks(): Promise<Book[]> {
   const all = await run('readonly', (s) => { const r = s('books').getAll() as IDBRequest<Book[]>; return () => r.result; });
-  return all.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const last = (b: Book) => (b.readAt && b.readAt > b.createdAt ? b.readAt : b.createdAt);
+  return all.sort((a, b) => last(b).localeCompare(last(a)));
 }
 
 export async function getDoc(id: string): Promise<Doc | undefined> {
@@ -103,8 +105,8 @@ export async function getDoc(id: string): Promise<Doc | undefined> {
 export const addBook = (b: Bundle) => run('readwrite', (s) => { putBundle(s, b); return nothing; });
 
 /** 책 정보 일부만 바꾼다. 글과 형광펜은 건드리지 않는다 */
-export const patchBook = (id: string, change: Partial<Omit<Book, 'id'>>) => run('readwrite', (s) => {
-  s('books').get(id).onsuccess = (e) => { const now = (e.target as IDBRequest<Book | undefined>).result; if (now) s('books').put({ ...now, ...change }); };
+export const patchBook = (id: string, change: Partial<Omit<Book, 'id'>>) => run('readwrite', (s, then) => {
+  then<Book | undefined>(s('books').get(id), (now) => { if (now) s('books').put({ ...now, ...change }); });
   return nothing;
 });
 
@@ -116,9 +118,15 @@ export const deleteBook = (id: string) => run('readwrite', (s) => {
 });
 
 // ---- 형광펜 ----
-export const setMark = (book: string, at: string, mark: Omit<MarkRecord, 'id'> | null) => run('readwrite', (s) => {
+/** 표시 바꾸기. null은 지우기, 적지 않은 것은 그대로 둔다. 색도 메모도 없으면 기록을 지운다 */
+export interface MarkChange { text: string; color?: MarkColor | null; memo?: string | null }
+export const setMark = (book: string, at: string, change: MarkChange) => run('readwrite', (s, then) => {
   const id = markId(book, at);
-  if (mark) s('marks').put({ id, ...mark } satisfies MarkRecord); else s('marks').delete(id);
+  then<MarkRecord | undefined>(s('marks').get(id), (now) => {
+    const color = change.color === undefined ? now?.color : change.color, memo = change.memo === undefined ? now?.memo : change.memo;
+    if (color || memo) s('marks').put({ id, text: change.text, ...(color ? { color } : {}), ...(memo ? { memo } : {}) } satisfies MarkRecord);
+    else s('marks').delete(id);
+  });
   return nothing;
 });
 
@@ -143,41 +151,41 @@ export const pageOrder = (book: string, page: string) => run('readonly', (s) => 
 });
 
 /** 이미 있는 책에 쪽 더 넣기. after: 이 순서의 쪽 뒤 (없으면 맨 뒤) */
-export const addPages = (id: string, drafts: PageDraft[], after?: number) => run('readwrite', (s) => {
-  const book = s('books').get(id) as IDBRequest<Book | undefined>, pages = s('pages').getAll(partsOf(id)) as IDBRequest<PageRecord[]>;
-  pages.onsuccess = () => { if (book.result) putBundle(s, { marks: [], ...insertPages(book.result, pages.result, drafts, after) }); };
+export const addPages = (id: string, drafts: PageDraft[], after?: number) => run('readwrite', (s, then) => {
+  const book = s('books').get(id) as IDBRequest<Book | undefined>;
+  then<PageRecord[]>(s('pages').getAll(partsOf(id)), (pages) => { if (book.result) putBundle(s, { marks: [], ...insertPages(book.result, pages, drafts, after) }); });
   return nothing;
 });
 
 /** 한 칸 고치기. 글과 형광펜을 함께 바꾼다 */
-export const changeBlock = (book: string, block: string, fn: (page: PageRecord, marks: BlockMarks) => Edited) => run('readwrite', (s) => {
+export const changeBlock = (book: string, block: string, fn: (page: PageRecord, marks: BlockMarks) => Edited) => run('readwrite', (s, then) => {
   const at = markId(book, block);
   const page = s('pages').get(pageId(book, Number(pageOfBlock(block)))) as IDBRequest<PageRecord | undefined>;
-  const marks = s('marks').getAll(IDBKeyRange.bound(at + ':', at + ';', false, true)) as IDBRequest<MarkRecord[]>; // 글자 순서에서 : 바로 다음이 ;이다
-  marks.onsuccess = () => {
+  // 글자 순서에서 : 바로 다음이 ;이다
+  then<MarkRecord[]>(s('marks').getAll(IDBKeyRange.bound(at + ':', at + ';', false, true)), (marks) => {
     if (!page.result) return;
-    const made = fn(page.result, new Map(marks.result.map((m) => [Number(m.id.slice(at.length + 1)), { color: m.color, text: m.text }])));
+    const made = fn(page.result, new Map(marks.map(({ id, ...m }) => [Number(id.slice(at.length + 1)), m])));
     s('pages').put(made.page);
-    for (const m of marks.result) s('marks').delete(m.id);
+    for (const m of marks) s('marks').delete(m.id);
     for (const [i, m] of made.marks) s('marks').put({ id: `${at}:${i}`, ...m } satisfies MarkRecord);
-  };
+  });
   return nothing;
 });
 
 /** 이 책의 교재 사진을 지우고, 앞으로도 남기지 않는다. 아직 못 읽은 쪽의 사진은 둔다 */
-export const deletePhotos = (id: string) => run('readwrite', (s) => {
-  const book = s('books').get(id) as IDBRequest<Book | undefined>, pages = s('pages').getAll(partsOf(id)) as IDBRequest<PageRecord[]>;
-  pages.onsuccess = () => {
-    for (const p of pages.result) if (p.status === 'done') s('images').delete(photoId(p.id));
+export const deletePhotos = (id: string) => run('readwrite', (s, then) => {
+  const book = s('books').get(id) as IDBRequest<Book | undefined>;
+  then<PageRecord[]>(s('pages').getAll(partsOf(id)), (pages) => {
+    for (const p of pages) if (p.status === 'done') s('images').delete(photoId(p.id));
     if (book.result) s('books').put({ ...book.result, keepPhotos: false });
-  };
+  });
   return nothing;
 });
 
 /** 못 읽은 쪽 빼기 */
-export const dropPages = (book: string, pages: string[]) => run('readwrite', (s) => {
+export const dropPages = (book: string, pages: string[]) => run('readwrite', (s, then) => {
   for (const id of pages) { s('pages').delete(id); s('images').delete(photoId(id)); }
-  s('books').get(book).onsuccess = (e) => { const now = (e.target as IDBRequest<Book | undefined>).result; if (now) s('books').put({ ...now, pages: Math.max(0, now.pages - pages.length) }); };
+  then<Book | undefined>(s('books').get(book), (now) => { if (now) s('books').put({ ...now, pages: Math.max(0, now.pages - pages.length) }); });
   return nothing;
 });
 

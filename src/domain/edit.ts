@@ -1,10 +1,10 @@
 // 잘못 읽은 글자 고치기 (점검 보고서 B1). 원래 글자는 칸의 before에 남긴다.
 // 한 문장을 고치면 같은 칸의 뒤 문장 순서가 바뀔 수 있어, 형광펜도 함께 옮긴다.
 import { sentenceParts } from './reading';
-import type { Block, MarkColor, PageRecord, StoredBlock } from './types';
+import type { Block, MarkRecord, PageRecord, StoredBlock } from './types';
 
-/** 문장 순서 → 형광펜 (한 칸 안) */
-export type BlockMarks = Map<number, { color: MarkColor; text: string }>;
+/** 문장 순서 → 형광펜·메모 (한 칸 안) */
+export type BlockMarks = Map<number, Omit<MarkRecord, 'id'>>;
 export interface Edited { page: PageRecord; marks: BlockMarks }
 
 /** 한 번에 고치는 단위. 본문은 문장, 제목·코드·수식은 칸 전체 */
@@ -34,7 +34,7 @@ export function editPiece(page: PageRecord, marks: BlockMarks, block: string, i:
   for (const [k, m] of marks) {
     if (k === i && !typed) continue;
     const to = k > i ? k + shift : k, now = fresh[to]?.trim();
-    if (whole && now) moved.set(to, { color: m.color, text: now });
+    if (whole && now) moved.set(to, { ...m, text: now });
   }
   return {
     marks: moved,
@@ -50,7 +50,7 @@ export function restoreBlock(page: PageRecord, marks: BlockMarks, block: string)
   const moved: BlockMarks = new Map();
   for (const [k, m] of marks) {
     const same = old.indexOf(m.text), to = old[k] === m.text ? k : same >= 0 ? same : k;
-    if (old[to]) moved.set(to, { color: m.color, text: old[to] });
+    if (old[to]) moved.set(to, { ...m, text: old[to] });
   }
   return { marks: moved, page: change(page, block, ({ before: _, ...rest }) => ({ ...rest, text })) };
 }

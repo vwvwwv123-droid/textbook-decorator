@@ -32,10 +32,10 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   const box = (await page.getByRole('button', { name: /hashing/ }).boundingBox())!;
   await page.mouse.move(box.x + 60, box.y + 80);
   await page.mouse.down();
-  await expect(page.getByRole('dialog', { name: '표지 설정' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '책 설정' })).toBeVisible();
   await page.mouse.up();
   await page.waitForTimeout(200);
-  await expect(page.getByRole('dialog', { name: '표지 설정' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '책 설정' })).toBeVisible();
   await expect(page.getByTestId('reader')).toHaveCount(0);
   await shot(page, 'sheet');
 
@@ -51,7 +51,8 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   expect(crop.height / crop.width).toBeCloseTo(1.4, 1);
   await shot(page, 'crop');
   await page.getByRole('button', { name: '표지 후보 만들기' }).click();
-  await expect(page.getByRole('radio', { name: '원본 색' })).toHaveAttribute('aria-checked', 'true');
+  // 사진 계산이라 느린 컴퓨터에서는 5초를 넘기기도 한다
+  await expect(page.getByRole('radio', { name: '원본 색' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
   await expect(page.getByTestId('cover-preview').locator('canvas')).toBeVisible();
   const designs = page.getByRole('radiogroup', { name: '디자인' }).getByRole('radio');
   await expect(designs).toHaveCount(6);
@@ -94,7 +95,7 @@ test('표지: 손가락으로 길게 누르기, 짧게 누르기, 밀기', async
   await expect(page.getByTestId('reader')).toBeVisible();
   await page.goBack();
   await home(page);
-  const book = page.getByRole('button', { name: /hashing/ }), sheet = page.getByRole('dialog', { name: '표지 설정' });
+  const book = page.getByRole('button', { name: /hashing/ }), sheet = page.getByRole('dialog', { name: '책 설정' });
   const box = (await book.boundingBox())!, at = { x: box.x + 60, y: box.y + 60 };
   const touch = await context.newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: { x: number; y: number }) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });

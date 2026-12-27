@@ -11,7 +11,7 @@ import { readPages, type ReadReport } from '../input/readPages';
 import { addBook, addPages, changeBlock, deleteBook, deletePhotos, dropPages, getDoc, listBooks, listUsage, pageOrder, patchBook, setMark } from '../store/db';
 import { keepAwake } from './awake';
 import { backupPanel, restoreButton } from './backup';
-import { openCoverSheet, renderCover, showCoverEditor } from './cover';
+import { openBookSheet, renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
 import { openGapSheet, pageNames, unread } from './gaps';
 import { icon } from './icons';
@@ -49,6 +49,8 @@ function applyShelfColor(color: string) {
   for (const [k, v] of Object.entries({ '--home-bg': look.bg, '--home-ink': look.ink, '--home-shelf': look.shelf })) document.documentElement.style.setProperty(k, v);
 }
 
+/** 화면 읽어 주는 기능이 말할 읽은 정도 */
+const readLabel = (d: Book) => (!d.progress ? '' : d.progress >= 1 ? ', 다 읽음' : `, ${Math.max(1, Math.round(d.progress * 100))}% 읽음`);
 /** 쪽수 표시. 전자책은 화면마다 쪽이 달라져서 장 수로 보여 준다 */
 const lengthLabel = (d: Book) => (d.source === 'epub' ? `${d.pages}장` : `${d.pages}쪽`);
 
@@ -60,6 +62,7 @@ function newId() {
 export async function showHome(message?: string, good = false) {
   setBack(null);
   applyShelfColor(shelfColor());
+  await placeSaved; // 방금 읽던 책의 순서와 읽은 정도가 맞게 보이도록
   let docs: Book[];
   try { docs = await listBooks(); } catch { return showLocked(message); }
   screen(
@@ -67,12 +70,15 @@ export async function showHome(message?: string, good = false) {
     message ? (good ? h('div', { class: 'notice', role: 'status' }, message) : errorBox(message)) : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(d.id, () => void showHome())))),
+        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}${readLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-read' }, h('i', { style: `width:${Math.round((d.progress ?? 0) * 100)}%` })), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openBookSheet(d, coverScreens(d.id, () => void showHome()), {
+          rename: async (title) => { try { await patchBook(d.id, { title }); } catch (e) { return toastError(e); } void showHome(); },
+          remove: () => void removeBook(d.id),
+        }))),
       h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'on-shelf' }, h('span', { class: 'cover-add' }, icon('plus')))),
     ),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
     ...(docs.length === 0 ? restoreButton('link', restored) : []),
-    docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지를 바꿀 수 있어요.') : null,
+    docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지와 제목을 바꿀 수 있어요.') : null,
     installBox(),
   );
 }
@@ -340,14 +346,16 @@ async function showSettings() {
 // ---- 읽기 ----
 const load = (id: string) => getDoc(id).catch((e: unknown) => { toastError(e); return undefined; });
 
+async function removeBook(id: string) {
+  if (!confirm('이 책을 지울까요? 형광펜과 메모도 함께 지워져요.')) return;
+  try { await deleteBook(id); } catch (e) { return toastError(e); }
+  void showHome();
+}
+
 async function openDoc(id: string): Promise<Doc | undefined> {
   const doc = await load(id);
   if (!doc) { void showHome('문서를 찾지 못했어요.'); return; }
-  const remove = async () => {
-    if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
-    try { await deleteBook(id); } catch (e) { return toastError(e); }
-    showHome();
-  };
+  const remove = () => void removeBook(id);
   const gaps = {
     retry: () => void retry(id),
     drop: async (pages: string[]) => { try { await dropPages(id, pages); } catch (e) { return toastError(e); } void openDoc(id); },
@@ -356,7 +364,7 @@ async function openDoc(id: string): Promise<Doc | undefined> {
   showReader(doc, {
     screen,
     backButton: backButton(() => showHome()),
-    mark: (at, mark) => setMark(id, at, mark),
+    mark: (at, change) => setMark(id, at, change),
     place: placeSaver(id),
     paid: engineName() === 'claude',
     edit: async (block, piece, text, place) => {
@@ -381,15 +389,19 @@ async function openDoc(id: string): Promise<Doc | undefined> {
   return doc;
 }
 
+/** 마지막 읽던 곳 저장이 끝났는지 */
+let placeSaved: Promise<void> = Promise.resolve();
 /** 읽던 곳 저장. 빨리 넘길 때는 마지막 것만 저장한다. 실패해도 읽는 데는 지장이 없어 알리지 않는다 */
 function placeSaver(id: string) {
-  let next: string | null = null, busy = false;
-  return async (at: string) => {
-    next = at;
-    if (busy) return;
+  let next: Pick<Book, 'place' | 'progress'> | null = null, busy = false;
+  const save = async () => {
     busy = true;
-    while (next) { const place = next; next = null; await patchBook(id, { place, readAt: new Date().toISOString() }).catch(() => {}); }
+    while (next) { const now = next; next = null; await patchBook(id, { ...now, readAt: new Date().toISOString() }).catch(() => {}); }
     busy = false;
+  };
+  return (place: string, progress: number) => {
+    next = { place, progress };
+    if (!busy) placeSaved = save();
   };
 }
 

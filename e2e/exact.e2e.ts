@@ -1,19 +1,10 @@
 // 4단계 「정확하게」: 글자 고치기, 사진 비교, 쪽 더 넣기, PDF 다듬기
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import { add, home, more, openBars } from './app';
+import { expect, test, type Page } from '@playwright/test';
+import { add, hold, home, more, openBars, sentence } from './app';
 import { fakeClaude, lines, photos, start } from './claude';
 import { makePages } from './pdf';
 
 const shot = async (page: Page, name: string) => { if (process.env.EXACT_SHOT) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.EXACT_SHOT}_${name}.png` }); } };
-/** 문장을 길게 누른다 */
-async function hold(page: Page, s: Locator) {
-  const box = (await s.boundingBox())!;
-  await page.mouse.move(box.x + 20, box.y + 8);
-  await page.mouse.down();
-  await expect(page.getByRole('button', { name: '고치기' })).toBeVisible();
-  await page.mouse.up();
-}
-const sentence = (page: Page, text: string) => page.locator('.flow [data-s]', { hasText: text });
 async function fix(page: Page, from: string, to: string) {
   await hold(page, sentence(page, from));
   await page.getByRole('button', { name: '고치기' }).click();
