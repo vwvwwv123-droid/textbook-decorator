@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { decodeHidden } from '../src/domain/watermark';
-import { add, more } from './app';
+import { add, home, more } from './app';
 import { makePdf } from './pdf';
 
 async function addDoc(page: import('@playwright/test').Page) {
@@ -26,7 +26,8 @@ test('워터마크: 이름이 찍히고, 본문 글에 숨은 기기번호 (F7)'
   await page.goto('/');
   await page.getByRole('button', { name: '설정' }).click();
   await page.getByLabel('워터마크 이름').fill('테스트사용자');
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('button', { name: '뒤로' }).click();
+  await home(page);
   await addDoc(page);
   await expect(page.locator('.doc .wm-foot')).toContainText('테스트사용자');
   await expect(page.locator('.doc .wm-foot')).toContainText('공유 금지');

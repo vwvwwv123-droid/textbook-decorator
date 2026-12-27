@@ -18,7 +18,7 @@ tags: [project, 교재꾸미기]
 |---|---|
 | `npm run dev` | 개발 서버 실행 → 브라우저에서 주소 열기 |
 | `npm test` | 자동 테스트 (칸 나누기·DRM 감지·테마·워터마크·기기 DB) |
-| `npm run e2e` | 빌드 후 실제 브라우저로 PDF 넣기·DRM 거절·테마·워터마크·A4·원문 대조·유료 엔진(가짜 API)·표지 만들기(터치로 길게 누르기 포함) 확인 |
+| `npm run e2e` | 빌드 후 실제 브라우저로 PDF 넣기·DRM 거절·테마·워터마크·A4·원문 대조·백업과 되살리기·저장 실패 안내·유료 엔진(가짜 API)·표지 만들기(터치로 길게 누르기 포함) 확인 |
 | `npm run build` | 타입 검사 + 배포용 파일(`dist/`) |
 
 실제 사진으로 무료 엔진 품질 보기 (교재 사진은 저장소에 넣지 않는다):
@@ -31,7 +31,7 @@ $env:OCR_PHOTO="사진경로"; npx playwright test ocr-manual
 
 앱 주소: https://vwvwwv123-droid.github.io/textbook-decorator/ → 폰에서 열고 「홈 화면에 추가」.
 
-이 폴더만 떼어 공개 저장소 `vwvwwv123-droid/textbook-decorator` main에 올리면 GitHub Actions(`.github/workflows/deploy.yml`)가 테스트 → 빌드 → Pages 배포를 한다. 1~2분 뒤 반영.
+이 폴더만 떼어 공개 저장소 `vwvwwv123-droid/textbook-decorator` main에 올리면 GitHub Actions(`.github/workflows/deploy.yml`)가 규칙 테스트 → 빌드 → 화면 테스트 → Pages 배포를 한다. 하나라도 실패하면 배포하지 않는다.
 
 vault 폴더(`challenge`)에서, 커밋한 뒤:
 
@@ -53,7 +53,7 @@ git branch -D textbook-deploy
 | `src/domain/` | 규칙: 칸 나누기, 사진 고치기, PDF·OCR 줄 → 문단, DRM 감지, 테마, 워터마크, 원문 대조, 표지(책 찾아 펴기·단순한 그림·제목 그림·색·디자인). 화면·저장을 모른다 |
 | `src/engine/` | 엔진. `free.ts`(Tesseract, 기본) / `claude.ts`(Claude API, 설정에서 켬, **출시 전 필수**) |
 | `src/input/` | 사진 돌리기, PDF·EPUB 읽기 |
-| `src/store/` | 기기 DB(IndexedDB) |
+| `src/store/` | 기기 DB(IndexedDB), 설정, 백업 파일 |
 | `src/ui/` | 화면 |
 | `e2e/` | 화면 흐름 테스트 |
 
@@ -65,7 +65,7 @@ git branch -D textbook-deploy
 ### 유료 엔진 쓰는 법 (M4, 혼자 쓸 때)
 
 1. console.anthropic.com에서 크레딧 충전 → API 키 만들기.
-2. 앱 톱니바퀴(설정) → 엔진 「유료 (Claude API)」, 모델 고르기, 키 붙여 넣기 → 저장.
+2. 앱 톱니바퀴(설정) → 엔진 「유료 (Claude API)」, 모델 고르기, 키 붙여 넣기 (바로 저장된다).
 3. 사진을 넣으면 한 번 요청으로 **받아 적기 + 칸 + 해설**을 받는다. 받아 적기와 칸을 원문 대조로 서로 비교한다(D8).
 4. 「더보기 → 테마·A4·인쇄」 화면 위쪽과 설정 화면에 쪽당 비용이 나온다 (응답의 실제 토큰 수 × 공식 가격표, `src/domain/cost.ts`).
 
@@ -85,6 +85,7 @@ git branch -D textbook-deploy
 
 | 날짜 | 무엇 | 내용 |
 |---|---|---|
+| 2026-12-27 | 백업 | 책·형광펜·표지·읽던 곳을 파일 하나로. 책꾸에서만 되살린다 (설계 D12) |
 | 2026-12-21 | 가능성 확인 | 교재 사진 3장(3.5 일관된 해싱)으로 실험 → 글자 읽기·테마·해설·A4 인쇄 모두 됨 |
 | 2026-12-21 | 형태 | PWA (영어공부 앱과 같은 Vite + TypeScript) |
 | 2026-12-21 | 개발 순서 | 무료 엔진으로 뼈대 → 유료 엔진 자리 → **출시 전 유료 엔진으로 교체** |

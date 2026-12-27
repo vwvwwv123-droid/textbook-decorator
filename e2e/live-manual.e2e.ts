@@ -11,5 +11,5 @@ test('배포 주소 확인', async ({ page }) => {
   await page.waitForTimeout(3000);
   console.log('LIVE_ERRORS ' + JSON.stringify(errors));
   if (process.env.LIVE_SHOT) await page.screenshot({ path: process.env.LIVE_SHOT });
-  await expect(page.getByRole('heading', { name: /교재꾸미기/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '책꾸' })).toBeVisible();
 });

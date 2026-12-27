@@ -8,6 +8,7 @@ import { deviceId, firstReading, owner, readerLook, readingPlace, setReaderLook,
 import { h } from './dom';
 import { icon } from './icons';
 import { openSheet, sheetItem } from './sheet';
+import { clearToast, toastError } from './toast';
 import { verifyBox } from './verifyBox';
 
 export interface ReaderActions {
@@ -69,12 +70,10 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   const top = h('div', { class: 'r-bar r-top' }, act.backButton, h('b', {}, doc.title), h('button', { class: 'icon-btn', 'aria-label': '더보기', onclick: more }, icon('more')));
   const bottom = h('div', { class: 'r-bar r-bottom' }, part, slider, h('div', { class: 'r-tools' },
     h('button', { onclick: showToc }, '목차'), h('button', { onclick: showMarks }, '칠한 문장'), h('button', { onclick: showLook }, '글자·배경')));
+  const first = firstReading(); // 처음 한 번은 아래 여백에 사용법을 적는다. 글을 가리지 않는 자리다
   const root = h('div', { class: 'reader', 'data-testid': 'reader' }, stage,
-    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, visibleText(owner(), deviceId(), new Date())), count), top, bottom, pop);
-  if (firstReading()) {
-    bottom.prepend(h('p', { class: 'r-hint' }, '오른쪽을 누르면 다음 쪽, 가운데를 누르면 글만 남아요. 문장을 길게 누르면 형광펜을 칠할 수 있어요.'));
-    root.classList.add('open');
-  }
+    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, first ? '좌우 넘기기 · 가운데 메뉴 · 길게 눌러 형광펜' : visibleText(owner(), deviceId(), new Date())), count), top, bottom, pop);
+  root.classList.toggle('first', first);
 
   // ---- 그리기 ----
   function draw(index: number) {
@@ -210,13 +209,20 @@ export function showReader(initial: Doc, act: ReaderActions): void {
 
   function showPens(s: HTMLElement, x: number) {
     const key = s.dataset.s!;
-    const set = async (color: MarkColor | null) => {
+    const paint = (color: MarkColor | null) => {
       const marks = { ...doc.marks };
       if (color) marks[key] = color; else delete marks[key];
       doc = { ...doc, marks };
-      pop.hidden = true;
       paintMarks();
-      await act.save(doc);
+    };
+    const set = async (color: MarkColor | null) => {
+      const before = doc.marks?.[key] ?? null;
+      clearToast();
+      paint(color);
+      pop.hidden = true;
+      stage.focus({ preventScroll: true }); // 누른 버튼이 사라져서, 돌려놓지 않으면 화살표 키가 듣지 않는다
+      // 저장하지 못했으면 화면도 되돌린다. 칠해진 채로 두면 저장된 줄 안다
+      try { await act.save(doc); } catch (e) { paint(before); toastError(e); }
     };
     pop.replaceChildren(
       ...MARKS.map((m) => h('button', { 'aria-label': `${m.name} 형광펜`, onclick: () => void set(m.id) }, h('i', { 'data-pen': m.id }))),

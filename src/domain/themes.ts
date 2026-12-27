@@ -35,8 +35,8 @@ export function getTheme(id: string | undefined): Theme {
   return THEMES.find((t) => t.id === id) ?? THEMES[0]!;
 }
 
-/** "3.5 일관된 해싱" → 번호 "3.5" + 제목 "일관된 해싱" (번호를 배지로 꾸민다) */
+/** "3.5 일관된 해싱" → 번호 "3.5" + 제목 "일관된 해싱" (번호를 배지로 꾸민다). "1. 시작"의 점도 원문이라 번호에 남긴다 */
 export function splitHeadingNumber(text: string): { num: string | null; title: string } {
-  const m = /^(\d+(?:\.\d+)*)\.?\s+(.+)$/.exec(text.trim());
+  const m = /^(\d+(?:\.\d+)*\.?)\s+(.+)$/.exec(text.trim());
   return m ? { num: m[1]!, title: m[2]! } : { num: null, title: text.trim() };
 }

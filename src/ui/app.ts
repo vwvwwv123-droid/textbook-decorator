@@ -8,6 +8,7 @@ import { InputError } from '../input/error';
 import { readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
+import { backupCard, restoreButton } from './backup';
 import { openCoverSheet, renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
 import { icon } from './icons';
@@ -15,6 +16,7 @@ import { installBox } from './install';
 import { goBack, setBack } from './nav';
 import { showReader } from './reader';
 import { openSheet, sheetItem } from './sheet';
+import { toast, toastError } from './toast';
 import { verifyBox } from './verifyBox';
 import { renderBlocks, shownText } from './render';
 import { SHELF_COLORS, shelfLook } from '../domain/reading';
@@ -56,21 +58,36 @@ function newId() {
 }
 
 // ---- 목록 ----
-export async function showHome(message?: string) {
+export async function showHome(message?: string, good = false) {
   setBack(null);
   applyShelfColor(shelfColor());
-  const docs = await listDocs();
+  let docs: Doc[];
+  try { docs = await listDocs(); } catch { return showLocked(message); }
   screen(
     h('header', { class: 'home' }, h('h1', {}, '책꾸'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
-    message ? errorBox(message) : null,
+    message ? (good ? h('div', { class: 'notice', role: 'status' }, message) : errorBox(message)) : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
         holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(() => void showHome())))),
       h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'on-shelf' }, h('span', { class: 'cover-add' }, icon('plus')))),
     ),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
+    ...(docs.length === 0 ? restoreButton('link', restored) : []),
     docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지를 바꿀 수 있어요.') : null,
     installBox(),
+  );
+}
+
+const restored = (message: string) => void showHome(message, true);
+
+/** 기기 저장소를 못 열었을 때. 빈 화면 대신 이유와 다시 시도를 보여 준다 */
+function showLocked(message?: string) {
+  screen(
+    h('header', { class: 'home' }, h('h1', {}, '책꾸')),
+    message ? errorBox(message) : null,
+    h('div', { class: 'error', role: 'alert' }, h('b', {}, '책장을 열 수 없어요'),
+      h('div', {}, '브라우저가 이 기기의 저장소를 열지 못했어요. 앱을 모두 닫았다가 다시 열어 보세요. 시크릿 창이라면 일반 창에서 열어 주세요.')),
+    h('button', { class: 'wide primary', onclick: () => void showHome() }, '다시 시도'),
   );
 }
 
@@ -189,36 +206,42 @@ async function showSettings() {
   const name = input({ value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름' });
   const key = input({ type: 'password', value: apiKey(), placeholder: 'sk-ant-...', 'aria-label': 'Claude API 키', autocomplete: 'off' });
   const rate = input({ type: 'number', value: String(krwPerUsd()), 'aria-label': '환율', min: '1' });
-  let engine = engineName();
-  let chosenModel: ModelId = model();
+  // 바꾸는 대로 바로 저장한다. 저장 버튼을 두면 뒤로 갔을 때 고친 것이 말없이 사라진다
+  const keep = (saved: boolean) => { if (!saved) toast('설정을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.'); };
+  name.addEventListener('input', () => keep(setOwner(name.value)));
+  key.addEventListener('input', () => keep(setApiKey(key.value)));
+  rate.addEventListener('input', () => { if (Number(rate.value) > 0) keep(setKrwPerUsd(Number(rate.value))); });
+  const engine = engineName();
   const engineRadios = h('div', { class: 'row', role: 'radiogroup', 'aria-label': '엔진' },
     ...(['free', 'claude'] as const).map((n) => {
       const b = h('button', { role: 'radio', class: n === engine ? 'chip on' : 'chip', 'aria-checked': String(n === engine) }, n === 'free' ? '무료 (Tesseract)' : '유료 (Claude API)');
-      b.addEventListener('click', () => { engine = n; engineRadios.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); });
+      b.addEventListener('click', () => { keep(setEngineName(n)); engineRadios.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); });
       return b;
     }));
   const modelSel = h('select', { 'aria-label': '모델', style: 'font:inherit;padding:8px;border-radius:10px;width:100%' },
-    ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === chosenModel) o.selected = true; return o; }));
-  modelSel.addEventListener('change', () => { chosenModel = modelSel.value as ModelId; });
+    ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === model()) o.selected = true; return o; }));
+  modelSel.addEventListener('change', () => keep(setModel(modelSel.value as ModelId)));
   const own = h('input', { type: 'color', 'aria-label': '책장 색 직접 고르기' });
   own.value = shelfColor();
   const shelf = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '책장 색' },
     ...SHELF_COLORS.map((c) => h('button', { role: 'radio', 'data-color': c.bg, onclick: () => pickShelf(c.bg) }, h('i', { style: `background:linear-gradient(${c.bg} 72%, ${shelfLook(c.bg).shelf} 72% 84%, ${c.bg} 84%)` }), c.name)));
   const pickShelf = (c: string) => {
-    setShelfColor(c);
+    keep(setShelfColor(c));
     applyShelfColor(c);
     own.value = c;
     shelf.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === c)));
   };
   own.addEventListener('input', () => pickShelf(own.value));
-  pickShelf(shelfColor());
-  const docs = await listDocs();
+  shelf.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === shelfColor())));
+  const docs = await listDocs().catch((): Doc[] => []); // 책장을 못 열어도 설정은 바꿀 수 있게
   const total = sumUsd(docs.flatMap((d) => d.usage ?? []));
   const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
 
   screen(
     h('header', {}, backButton(() => showHome()), h('h1', {}, '설정')),
+    h('p', { class: 'muted' }, '바꾸면 바로 저장돼요.'),
     h('div', { class: 'card' }, h('b', {}, '책장 색'), shelf, h('div', { class: 'own' }, h('label', {}, own, '직접 고르기'))),
+    backupCard(docs, restored),
     h('div', { class: 'card' },
       h('b', {}, '워터마크 이름'),
       h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
@@ -228,25 +251,19 @@ async function showSettings() {
       h('p', { class: 'muted' }, '⚠ 출시 전에는 유료 엔진이 필수예요. 무료 엔진은 해설이 없고 휘어진 사진을 자주 틀려요.'),
       h('label', { class: 'muted' }, '모델'), modelSel,
       h('label', { class: 'muted' }, 'Claude API 키'), key,
-      h('p', { class: 'muted' }, '키는 이 기기 브라우저에만 저장돼요. 혼자 쓸 때만 이 방식을 쓰고, 출시할 때는 중계 서버로 바꿔요(M5). 키를 지우려면 칸을 비우고 저장하세요.'),
+      h('p', { class: 'muted' }, '키는 이 기기 브라우저에만 저장돼요. 혼자 쓸 때만 이 방식을 쓰고, 출시할 때는 중계 서버로 바꿔요(M5). 키를 지우려면 칸을 비우세요.'),
       h('label', { class: 'muted' }, '환율 (1달러 = ?원)'), rate),
     h('div', { class: 'card' },
       h('b', {}, '지금까지 쓴 비용'),
       h('p', { 'data-testid': 'total-cost' }, pages ? `${pages}쪽 · ${formatCost(total, krwPerUsd())} · 쪽당 ${formatCost(total / pages, krwPerUsd())}` : '아직 유료 엔진을 쓰지 않았어요.')),
-    h('p', {}, h('button', { class: 'primary', onclick: () => {
-      setOwner(name.value);
-      setApiKey(key.value);
-      setModel(chosenModel);
-      setEngineName(engine);
-      if (Number(rate.value) > 0) setKrwPerUsd(Number(rate.value));
-      showHome();
-    } }, '저장')),
   );
 }
 
 // ---- 읽기 ----
+const load = (id: string) => getDoc(id).catch((e: unknown) => { toastError(e); return undefined; });
+
 async function openDoc(id: string) {
-  const doc = await getDoc(id);
+  const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
   showReader(doc, {
     screen,
@@ -256,7 +273,7 @@ async function openDoc(id: string) {
     cover: () => void editCover(id),
     remove: async () => {
       if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
-      await deleteDoc(id);
+      try { await deleteDoc(id); } catch (e) { return toastError(e); }
       setReadingPlace(id, null);
       showHome();
     },
@@ -283,22 +300,25 @@ function holdable(book: HTMLElement, open: () => void, hold: () => void) {
   return book;
 }
 
-const coverScreens = (cancel: () => void) => ({ screen, backButton, save: async (next: Doc) => { await saveDoc(next); await showHome(); }, cancel });
+const coverScreens = (cancel: () => void) => ({ screen, backButton, save: async (next: Doc) => {
+  try { await saveDoc(next); } catch (e) { return toastError(e); } // 고르던 화면에 그대로 있어서 다시 누를 수 있다
+  await showHome();
+}, cancel });
 
 async function editCover(id: string) {
-  const doc = await getDoc(id);
+  const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
   showCoverEditor(doc, coverScreens(() => void openDoc(id)));
 }
 
 // ---- 꾸며서 인쇄 ----
 async function showDoc(id: string, a4 = false) {
-  const doc = await getDoc(id);
+  const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
   const theme: ThemeId = doc.theme ?? DEFAULT_THEME;
   const page = renderBlocks(doc.blocks, { theme, watermark: visibleText(owner(), deviceId(), new Date()), hiddenId: deviceId(), explanations: doc.explanations });
   const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
-  const setTheme = async (t: ThemeId) => { await saveDoc({ ...doc, theme: t }); showDoc(id, a4); };
+  const setTheme = async (t: ThemeId) => { try { await saveDoc({ ...doc, theme: t }); } catch (e) { return toastError(e); } void showDoc(id, a4); };
   screen(
     h('header', { class: 'no-print' }, backButton(() => void openDoc(id)), h('h1', {}, doc.title)),
     h('div', { class: 'no-print toolbar' },

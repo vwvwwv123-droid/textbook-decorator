@@ -36,7 +36,7 @@ test('유료 엔진: 설정 → 사진 → 칸·해설·원문 대조·비용 (M
   await page.getByRole('radio', { name: '유료 (Claude API)' }).click();
   await page.getByLabel('모델').selectOption('claude-sonnet-5-5');
   await page.getByLabel('Claude API 키').fill('sk-ant-test');
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('button', { name: '뒤로' }).click();
   await home(page);
 
   await add(page, 'photo', { name: 'p1.png', mimeType: 'image/png', buffer: PNG });
