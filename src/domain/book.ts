@@ -1,12 +1,13 @@
 // 책 기록 만들기·모으기. 저장소도 화면도 모른다.
 import type { UsageRecord } from './cost';
 import { sentenceParts } from './reading';
-import type { Block, Book, Bundle, Doc, Explanation, ImageRecord, MarkColor, PageRecord, StoredBlock } from './types';
+import type { Block, Book, Bundle, Doc, DocBlock, Explanation, ImageRecord, MarkColor, PageRecord, StoredBlock } from './types';
 
 /** 한 쪽을 읽은 결과. 번호는 모두 이 쪽 안의 순서다 */
 export interface Reading {
   blocks: Block[];
   original?: string;
+  trimmed?: string[];
   explanations?: Explanation[];
   usage?: UsageRecord[];
   chapters?: { block: number; title: string }[];
@@ -15,6 +16,8 @@ export interface Reading {
 export type PageDraft = { reading: Reading } | { photo: Blob; turns: number };
 
 export const pageId = (book: string, n: number) => `${book}/${n}`;
+/** 칸 번호 "쪽.칸"에서 쪽 */
+export const pageOfBlock = (block: string) => block.slice(0, block.indexOf('.'));
 export const photoId = (page: string) => `${page}/photo`;
 export const markId = (book: string, at: string) => `${book}/${at}`;
 
@@ -36,6 +39,7 @@ export function fillPage(page: PageRecord, r: Reading): { page: PageRecord; imag
     page: {
       id: page.id, order: page.order, status: 'done', blocks,
       ...(r.original === undefined ? {} : { original: r.original }),
+      ...(r.trimmed?.length ? { trimmed: r.trimmed } : {}),
       notes: (r.explanations ?? []).map((x) => ({ after: id(x.afterBlock), text: x.text })),
       usage: [...page.usage, ...(r.usage ?? [])],
       ...(r.chapters?.length ? { chapters: r.chapters.map((c) => ({ block: id(c.block), title: c.title })) } : {}),
@@ -43,11 +47,14 @@ export function fillPage(page: PageRecord, r: Reading): { page: PageRecord; imag
   };
 }
 
-/** 새 책. 사진 쪽은 '아직 안 읽음'으로 들어간다 */
-export function newBundle(book: Book, drafts: PageDraft[]): Bundle {
-  const out: Bundle = { book, pages: [], images: [], marks: [] };
+/** 새 책 */
+export const newBundle = (book: Book, drafts: PageDraft[]): Bundle => ({ book, marks: [], ...newPages(book.id, drafts) });
+
+/** 넣을 쪽들. 사진 쪽은 '아직 안 읽음'으로 들어간다. number: 첫 쪽의 번호(바뀌지 않음), order: 첫 쪽의 순서 */
+export function newPages(book: string, drafts: PageDraft[], number = 1, order = 1): Pick<Bundle, 'pages' | 'images'> {
+  const out: Pick<Bundle, 'pages' | 'images'> = { pages: [], images: [] };
   drafts.forEach((d, i) => {
-    const page: PageRecord = { id: pageId(book.id, i + 1), order: i + 1, status: 'waiting', blocks: [], notes: [], usage: [] };
+    const page: PageRecord = { id: pageId(book, number + i), order: order + i, status: 'waiting', blocks: [], notes: [], usage: [] };
     if ('photo' in d) {
       out.pages.push({ ...page, turns: d.turns });
       out.images.push({ id: photoId(page.id), blob: d.photo });
@@ -60,10 +67,21 @@ export function newBundle(book: Book, drafts: PageDraft[]): Bundle {
   return out;
 }
 
+/** 이미 있는 책에 쪽 더 넣기. after: 이 순서의 쪽 뒤 (없으면 맨 뒤). 뒤로 밀린 쪽도 함께 돌려준다 */
+export function insertPages(book: Book, pages: PageRecord[], drafts: PageDraft[], after?: number): Pick<Bundle, 'book' | 'pages' | 'images'> {
+  const numbers = pages.map((p) => Number(p.id.slice(p.id.lastIndexOf('/') + 1)));
+  const last = Math.max(0, ...pages.map((p) => p.order));
+  // 예전에 만든 책은 여러 쪽이 한 덩어리라, 순서보다 쪽 수가 크다
+  const at = after === undefined || after >= last ? Math.max(last, book.pages) : after;
+  const made = newPages(book.id, drafts, Math.max(0, ...numbers) + 1, at + 1);
+  const moved = pages.filter((p) => p.order > at).map((p) => ({ ...p, order: p.order + drafts.length }));
+  return { book: { ...book, pages: book.pages + drafts.length }, pages: [...moved, ...made.pages], images: made.images };
+}
+
 /** 기록을 모아 화면이 쓰는 책으로 */
 export function assemble({ book, pages, images, marks }: Bundle): Doc {
   const pictures = new Map(images.map((x) => [x.id, x.blob]));
-  const doc: Doc = { ...book, blocks: [], notes: [], usage: [], marks: {}, gaps: [] };
+  const doc: Doc = { ...book, blocks: [], asRead: [], edits: [], trimmed: [], photos: new Map(), notes: [], usage: [], marks: {}, gaps: [] };
   const originals: string[] = [], chapters: NonNullable<Doc['chapters']> = [];
   for (const p of [...pages].sort((a, b) => a.order - b.order)) {
     for (const u of p.usage) doc.usage.push(u);
@@ -72,14 +90,26 @@ export function assemble({ book, pages, images, marks }: Bundle): Doc {
       if (last?.at === doc.blocks.length) last.pages.push(p); else doc.gaps.push({ at: doc.blocks.length, pages: [p] });
       continue;
     }
-    const from = doc.blocks.length;
+    const starts = new Map<string, number>();
     for (const b of p.blocks) {
-      if (b.kind !== 'figure') { doc.blocks.push(b); continue; }
-      const { image, ...rest } = b, blob = image === undefined ? undefined : pictures.get(image);
-      doc.blocks.push(blob ? { ...rest, image: blob } : rest);
+      starts.set(b.id, doc.blocks.length);
+      if (b.kind === 'figure') {
+        const { image, ...rest } = b, blob = image === undefined ? undefined : pictures.get(image);
+        const made: DocBlock = blob ? { ...rest, image: blob } : rest;
+        doc.blocks.push(made);
+        doc.asRead.push(made);
+        continue;
+      }
+      if (b.before === undefined) { doc.blocks.push(b); doc.asRead.push(b); continue; }
+      doc.asRead.push({ ...b, text: b.before });
+      doc.edits.push({ id: b.id, before: b.before, after: b.text });
+      if (b.text) doc.blocks.push(b); // 글자를 모두 지운 칸은 보이지 않는다
     }
+    const photo = pictures.get(photoId(p.id));
+    if (photo) doc.photos.set(p.id.slice(p.id.lastIndexOf('/') + 1), { order: p.order, photo });
+    for (const t of p.trimmed ?? []) doc.trimmed.push(t);
     for (const n of p.notes) doc.notes.push(n);
-    for (const c of p.chapters ?? []) chapters.push({ block: from + Math.max(0, p.blocks.findIndex((b) => b.id === c.block)), title: c.title });
+    for (const c of p.chapters ?? []) chapters.push({ block: starts.get(c.block) ?? doc.blocks.length, title: c.title });
     if (p.original !== undefined) originals.push(p.original);
   }
   if (originals.length) doc.originalText = originals.join('\n');

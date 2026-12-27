@@ -13,6 +13,8 @@ export interface ReadResult {
   original: string;
   /** 해설 (유료 엔진). afterBlock은 이 쪽 blocks 안의 번호 */
   explanations?: Explanation[];
+  /** 누운 사진을 엔진이 시계 방향으로 돌린 횟수. 남기는 사진도 똑같이 세운다 */
+  turned?: number;
   /** 토큰·비용 (유료 엔진, F10) */
   usage?: UsageRecord;
 }

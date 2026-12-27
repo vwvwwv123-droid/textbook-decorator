@@ -4,7 +4,11 @@
 import type { Block } from './types';
 
 /** "3.5 일관된 해싱", "3장 분산 시스템" 같은 짧은 줄 */
-const HEADING = /^(\d+(\.\d+)*\.?|제?\s*\d+\s*장)\s+\S.{0,40}$/;
+const NUMBERED = /^(\d+(\.\d+)*\.?|제?\s*\d+\s*장)\s+\S.{0,40}$/;
+/** 번호 없이도 제목인 말 */
+const NAMED = /^(서론|서문|머리말|들어가며|본론|결론|맺음말|마치며|요약|부록|참고\s?문헌|차례|목차|Introduction|Conclusion|Summary|References|제?\s*\d+\s*장|(Chapter|CHAPTER|Part|PART|Appendix|APPENDIX)\s+(\d+|[IVX]+|[A-Z])\b.{0,40})$/;
+/** 문장으로 끝나면 번호로 시작해도 제목이 아니다 ("3 대의 서버가 모두 멈췄다.") */
+const SENTENCE_END = /[.?!。]$/;
 const CODE_HINTS = [/[{};]\s*$/, /^\s*\/\//, /=>/, /\b(function|const|let|var|return|class|def|import)\b/, /^\s*}\s*$/];
 
 export function looksLikeCode(line: string): boolean {
@@ -16,14 +20,25 @@ export function joinLines(lines: string[]): string {
   return lines.map((l) => l.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ');
 }
 
-/** 문단 글자 목록(문단 안 줄은 \n) → 칸 목록 */
-export function toBlocks(paragraphs: string[]): Block[] {
+/** 본문보다 얼마나 큰 글자인지로 제목 단계를 정한다. 제목이 아니면 0 */
+function levelBySize(lines: string[], ratio: number): 0 | 1 | 2 | 3 {
+  if (!(ratio >= 1.15) || lines.length > 2 || joinLines(lines).length > 60 || /[.。]$/.test(lines.at(-1)!.trim())) return 0;
+  return ratio >= 1.5 ? 1 : ratio >= 1.25 ? 2 : 3;
+}
+
+/** 문단 목록(문단 안 줄은 \n) → 칸 목록. PDF는 글자 크기도 알아서 본문 크기(body)와 견준다 */
+export function toBlocks(paragraphs: (string | { text: string; size: number })[], body = 0): Block[] {
   const out: Block[] = [];
   for (const para of paragraphs) {
-    const lines = para.split('\n').filter((l) => l.trim());
+    const lines = (typeof para === 'string' ? para : para.text).split('\n').filter((l) => l.trim());
     if (lines.length === 0) continue;
     const first = lines[0]!.trim();
-    if (lines.length === 1 && HEADING.test(first)) {
+    const big = typeof para === 'string' || !body ? 0 : levelBySize(lines, para.size / body);
+    if (big && !lines.some(looksLikeCode)) {
+      out.push({ kind: 'heading', level: big, text: joinLines(lines) });
+      continue;
+    }
+    if (lines.length === 1 && !SENTENCE_END.test(first) && (NUMBERED.test(first) || NAMED.test(first))) {
       out.push({ kind: 'heading', level: first.split('.').length > 2 ? 3 : 2, text: first });
       continue;
     }

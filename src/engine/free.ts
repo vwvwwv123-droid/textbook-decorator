@@ -48,7 +48,8 @@ export const freeEngine: Engine = {
     const vertical = linesAreVertical(gray);
     report = (p) => onProgress?.(p * 0.05, '준비 중');
     const w = await getWorkers().catch(() => { throw new EngineError('글자 읽기 데이터를 받지 못했어요. 인터넷 연결을 확인해 주세요.', { stop: true }); });
-    if (vertical) gray = quarterTurn(gray, await uprightTurn(gray, w.korean));
+    const turned = vertical ? await uprightTurn(gray, w.korean) : 0;
+    if (turned) gray = quarterTurn(gray, turned);
 
     const pages = splitSpread(gray);
     const paragraphs: string[] = [];
@@ -59,7 +60,7 @@ export const freeEngine: Engine = {
       paragraphs.push(...ocrParagraphs(arrangeLines(mergeLines(mixed, korean)))); // 잡음 줄을 뺀 뒤의 글이 원문
     }
     report = undefined;
-    return { blocks: toBlocks(paragraphs), original: paragraphs.join('\n') };
+    return { blocks: toBlocks(paragraphs), original: paragraphs.join('\n'), turned };
   },
 };
 

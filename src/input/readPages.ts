@@ -1,9 +1,9 @@
 // 아직 못 읽은 쪽을 한 장씩 읽고 바로 저장한다 (점검 보고서 7-2).
 // 한 장이 실패해도 나머지는 계속 읽는다. 멈춰도 읽은 데까지는 남고, 나중에 이어서 읽는다.
-import { fillPage } from '../domain/book';
+import { fillPage, photoId } from '../domain/book';
 import { EngineError, type Engine, type Progress } from '../engine/types';
 import { pagePhoto, savePage, unreadPages } from '../store/db';
-import { rotatedCanvas } from './photo';
+import { rotatedCanvas, smallPhoto } from './photo';
 
 export interface ReadReport {
   read: number;
@@ -16,7 +16,7 @@ export interface ReadReport {
 
 const CANCELLED = Symbol('취소');
 
-export async function readPages(book: string, engine: Engine, signal: AbortSignal, onProgress: Progress): Promise<ReadReport> {
+export async function readPages(book: string, engine: Engine, signal: AbortSignal, onProgress: Progress, keepPhotos: boolean): Promise<ReadReport> {
   const report: ReadReport = { read: 0, failed: 0 };
   const cancelled = new Promise<typeof CANCELLED>((res) => signal.addEventListener('abort', () => res(CANCELLED), { once: true }));
   const todo = await unreadPages(book);
@@ -33,6 +33,8 @@ export async function readPages(book: string, engine: Engine, signal: AbortSigna
       if (r === CANCELLED) { reading.catch(() => {}); break; }
       if (r.blocks.length === 0 && !isBlank(canvas)) throw new EngineError('글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.', r.usage ? { usage: r.usage } : {});
       made = fillPage(page, { ...r, usage: r.usage ? [r.usage] : [] });
+      const small = keepPhotos && r.blocks.length ? await smallPhoto(canvas, r.turned ?? 0).catch(() => null) : null;
+      if (small) made.images.push({ id: photoId(page.id), blob: small });
     } catch (e) {
       const { stop, usage } = e instanceof EngineError ? e.more : {};
       const error = e instanceof Error ? e.message : '이 쪽을 읽지 못했어요.';

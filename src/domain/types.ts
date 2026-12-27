@@ -45,12 +45,17 @@ export interface Book {
   cover?: Cover;
   /** 읽던 곳: "칸 번호:문장 순서" */
   place?: string;
+  /** false면 읽은 뒤 교재 사진을 남기지 않는다 */
+  keepPhotos?: boolean;
   /** 마지막으로 읽은 때 (ISO) */
   readAt?: string;
 }
 
 /** 칸 번호 "쪽.칸"은 한 번 정하면 바뀌지 않는다. 쪽을 끼워 넣어도 형광펜이 제자리에 있다 */
-export type StoredBlock = BlockWith<string> & { id: string };
+export type StoredBlock = BlockWith<string> & BlockInfo;
+/** before: 직접 고친 칸의 원래 글자 */
+interface BlockInfo { id: string; before?: string }
+export type DocBlock = Block & BlockInfo;
 /** 해설. 칸 번호에 붙는다 */
 export interface Note { after: string; text: string }
 
@@ -66,13 +71,15 @@ export interface PageRecord {
   blocks: StoredBlock[];
   /** 엔진이 읽은 글자 그대로 (원문 대조, F8). M3 전에 만든 책에는 없다 */
   original?: string;
+  /** 쪽마다 반복되어 뺀 줄 (머리글·쪽 번호) */
+  trimmed?: string[];
   notes: Note[];
   /** 토큰·비용 (유료 엔진, F10). 실패한 요청도 돈이 들면 남긴다 */
   usage: UsageRecord[];
   /** 이 쪽에서 시작하는 장 (전자책) */
   chapters?: { block: string; title: string }[];
 }
-/** 전자책 그림, 아직 못 읽은 쪽의 사진. 다 읽은 쪽의 사진은 지운다 */
+/** 전자책 그림, 교재 사진. 사진은 다 읽으면 줄여서 남긴다 */
 export interface ImageRecord { id: string; blob: Blob }
 /** 형광펜. 글과 따로 저장해 원문을 건드리지 않는다. text는 칠한 글자 */
 export interface MarkRecord { id: string; color: MarkColor; text: string }
@@ -87,7 +94,15 @@ export interface Gap { at: number; pages: PageRecord[] }
 
 /** 기록을 모아 만든 책 한 권. 읽기·인쇄 화면이 쓴다 */
 export interface Doc extends Book {
-  blocks: (Block & { id: string })[];
+  blocks: DocBlock[];
+  /** 고치기 전, 읽은 그대로의 칸 (원문 대조용) */
+  asRead: DocBlock[];
+  /** 직접 고친 칸. after가 비면 통째로 뺀 칸이다 */
+  edits: { id: string; before: string; after: string }[];
+  /** 쪽마다 반복되어 뺀 줄 */
+  trimmed: string[];
+  /** 쪽 → 교재 사진 (다 읽은 쪽만) */
+  photos: Map<string, { order: number; photo: Blob }>;
   notes: Note[];
   usage: UsageRecord[];
   originalText?: string;

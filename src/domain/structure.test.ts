@@ -22,6 +22,13 @@ describe('toBlocks (F4)', () => {
     const b = toBlocks(['3 서버가 하나 다운되면 시계 방향으로 다음 서버가 고장 난 서버의 작업까지 떠안아야 합니다.']);
     expect(b[0]!.kind).toBe('paragraph');
   });
+  it('숫자로 시작해도 문장으로 끝나면 제목이 아니다 (B5)', () => {
+    expect(toBlocks(['3 대의 서버가 모두 멈췄다.', '1. 다음 중 옳은 것은?']).map((b) => b.kind)).toEqual(['paragraph', 'paragraph']);
+  });
+  it('번호가 없어도 제목인 말 (B5)', () => {
+    expect(toBlocks(['서론', 'Chapter 3', 'Chapter 3 Hashing', '3장']).map((b) => b.kind)).toEqual(Array(4).fill('heading'));
+    expect(toBlocks(['서론에서 말한 것', 'Part of the system']).map((b) => b.kind)).toEqual(Array(2).fill('paragraph'));
+  });
   it('빈 문단은 버린다', () => {
     expect(toBlocks(['', '  \n '])).toEqual([]);
   });

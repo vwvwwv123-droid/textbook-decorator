@@ -1,12 +1,14 @@
 // 읽기 화면: 평소에는 글만 보인다. 좌우를 누르면 넘기고, 가운데를 누르면 메뉴, 문장을 길게 누르면 형광펜.
 // 화면 크기가 바뀌면(돌리기·화면 나누기) 쪽을 다시 나누고 읽던 문장으로 돌아간다.
-import { sentenceAt } from '../domain/book';
+import { pageOfBlock, sentenceAt } from '../domain/book';
 import { formatCost, sumUsd } from '../domain/cost';
+import { pieces } from '../domain/edit';
 import { PAPERS, sentenceParts, splitSections, toc } from '../domain/reading';
 import type { Doc, Gap, MarkColor, MarkRecord } from '../domain/types';
 import { verify } from '../domain/verify';
 import { firstReading, krwPerUsd, readerLook, setReaderLook, type ReaderLook } from '../store/settings';
 import { h } from './dom';
+import { openEditSheet, openEditsSheet, openPhotoSheet, type EditActions } from './edit';
 import { openGapSheet, pageNames, unread, type GapActions } from './gaps';
 import { icon } from './icons';
 import { openSheet, sheetItem } from './sheet';
@@ -15,13 +17,16 @@ import { verifyBox } from './verifyBox';
 
 type Block = Doc['blocks'][number];
 
-export interface ReaderActions extends GapActions {
+export interface ReaderActions extends GapActions, EditActions {
   screen: (...children: Node[]) => void;
   backButton: HTMLElement;
   mark: (at: string, mark: Omit<MarkRecord, 'id'> | null) => Promise<void>;
   place: (at: string) => void;
   /** 다시 읽을 때 돈이 드나 */
   paid: boolean;
+  /** 쪽 더 넣기. block: 지금 읽는 칸 */
+  addPages: (block: string) => void;
+  dropPhotos: () => void;
   decorate: () => void;
   cover: () => void;
   remove: () => void;
@@ -33,9 +38,9 @@ const FONTS = { serif: "'Gowun Batang', 'Noto Serif KR', Batang, serif", sans: "
 /** 이 폭부터, 가로로 놓였을 때 책처럼 두 쪽을 편다 (태블릿 가로) */
 const TWO_PAGES = 840;
 
-/** 읽기 화면에 보이는 글자 전부 (원문 대조용). 해설·그림은 뺀다 */
+/** 읽기 화면에 보이는 글자 전부 (원문 대조용). 해설·그림은 빼고, 직접 고친 곳은 고치기 전 글자로 견준다 */
 function readerText(doc: Doc): string {
-  return doc.blocks.map((b) => renderBlock(b).textContent ?? '').join('\n');
+  return doc.asRead.map((b) => renderBlock(b).textContent ?? '').join('\n');
 }
 
 function sentences(text: string, block: string): (Node | string)[] {
@@ -192,7 +197,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     held = false;
     startX = e.clientX;
     clearTimeout(timer);
-    const s = (e.target as Element).closest<HTMLElement>('.s');
+    const s = (e.target as Element).closest<HTMLElement>('[data-s]');
     if (s) timer = window.setTimeout(() => { held = true; showPens(s, e.clientX); }, 450);
   });
   stage.addEventListener('pointermove', (e) => { if (Math.abs(e.clientX - startX) > 10) clearTimeout(timer); });
@@ -221,7 +226,10 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   slider.addEventListener('input', () => turn(Number(slider.value) - 1));
 
   function showPens(s: HTMLElement, x: number) {
-    const key = s.dataset.s!;
+    const key = s.dataset.s!, [id, nth] = key.split(':') as [string, string];
+    const block = doc.blocks[blockOf(key)], piece = block && pieces(block)[Number(nth)]?.trim();
+    if (!piece) return; // 그림에는 고칠 글자가 없다
+    const pens = s.classList.contains('s') ? MARKS : []; // 제목·코드는 고치기만
     const paint = (color: MarkColor | null) => {
       const marks = { ...doc.marks };
       if (color) marks[key] = color; else delete marks[key];
@@ -239,13 +247,21 @@ export function showReader(initial: Doc, act: ReaderActions): void {
       try { await act.mark(key, color && { color, text }); } catch (e) { paint(before); toastError(e); }
     };
     pop.replaceChildren(
-      ...MARKS.map((m) => h('button', { 'aria-label': `${m.name} 형광펜`, onclick: () => void set(m.id) }, h('i', { 'data-pen': m.id }))),
-      ...(doc.marks[key] ? [h('button', { onclick: () => void set(null) }, '지움')] : []));
+      ...pens.map((m) => h('button', { 'aria-label': `${m.name} 형광펜`, onclick: () => void set(m.id) }, h('i', { 'data-pen': m.id }))),
+      ...(doc.marks[key] ? [h('button', { onclick: () => void set(null) }, '지움')] : []),
+      h('button', { class: 'fix', onclick: () => { pop.hidden = true; openEditSheet(doc, id, Number(nth), piece, placeWithout(id, piece), act); } }, '고치기'));
     pop.hidden = false;
     const visible = [...s.getClientRects()].filter((r) => r.right > 0 && r.left < root.clientWidth);
     const above = Math.min(...visible.map((r) => r.top)) - pop.offsetHeight - 8, below = Math.max(...visible.map((r) => r.bottom)) + 8;
     pop.style.top = `${above > 8 ? above : Math.min(below, root.clientHeight - pop.offsetHeight - 8)}px`;
     pop.style.left = `${Math.max(8, Math.min(root.clientWidth - pop.offsetWidth - 8, x - pop.offsetWidth / 2))}px`;
+  }
+
+  /** 고친 뒤 돌아올 곳. 칸이 통째로 빠질 수 있으면 옆 칸으로 */
+  function placeWithout(id: string, piece: string): string {
+    const i = blockOf(place), b = doc.blocks[i];
+    if (b?.id !== id || !('text' in b) || b.text.trim() !== piece) return place;
+    return start(i + 1 < doc.blocks.length ? i + 1 : Math.max(0, i - 1));
   }
 
   // ---- 판 ----
@@ -268,13 +284,20 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   }
 
   function more() {
-    const missing = unread(doc.gaps);
+    const missing = unread(doc.gaps), here = doc.blocks[blockOf(place)]?.id ?? '', photo = doc.photos.has(pageOfBlock(here));
+    const megabytes = [...doc.photos.values()].reduce((n, p) => n + p.photo.size, 0) / 1_000_000;
     openSheet('더보기', (close) => [
       missing.length ? sheetItem(`못 읽은 ${missing.length}쪽`, () => { close(); openGapSheet(missing, missing, act.paid, act); }) : null,
+      photo ? sheetItem('이 쪽 사진 보기', () => { close(); openPhotoSheet(doc, here); }) : null,
+      doc.edits.length ? sheetItem(`고친 곳 ${doc.edits.length}군데`, () => { close(); openEditsSheet(doc, place, act); }) : null,
+      doc.source === 'epub' ? null : sheetItem('쪽 더 넣기', () => { close(); act.addPages(here); }),
       sheetItem('인쇄', () => { close(); act.decorate(); }),
       sheetItem('원문 확인', () => { close(); openSheet('원문 확인', () => [verifyBox(doc, doc.originalText === undefined ? { ok: true, sentences: 0 } : verify(doc.originalText, readerText(doc))),
+        doc.edits.length ? h('p', { class: 'muted' }, `직접 고친 ${doc.edits.length}군데는 고치기 전 글자로 견줬어요.`) : null,
+        doc.trimmed.length ? h('details', { 'data-testid': 'trimmed' }, h('summary', {}, `쪽마다 반복되는 줄 ${doc.trimmed.length}개를 뺐어요`), ...[...new Set(doc.trimmed)].map((t) => h('div', { class: 'muted' }, t))) : null,
         doc.usage.length ? h('p', { 'data-testid': 'doc-cost' }, `이 책을 읽는 데 쓴 비용: ${formatCost(sumUsd(doc.usage), krwPerUsd())}`) : null], 'reading'); }),
       sheetItem(doc.cover ? '표지 바꾸기' : '표지 만들기', () => { close(); act.cover(); }),
+      doc.photos.size ? sheetItem(`교재 사진 지우기 (${megabytes < 0.1 ? '0.1MB 이하' : megabytes.toFixed(1) + 'MB'})`, () => { close(); act.dropPhotos(); }) : null,
       sheetItem('책 지우기', () => { close(); act.remove(); }),
     ], 'reading');
   }

@@ -1,13 +1,14 @@
 // 화면: 목록 → 넣기(사진·PDF·전자책) → 쪽마다 읽어 저장 → 보기
 import { getEngine } from '../engine';
-import { newBundle } from '../domain/book';
+import { newBundle, pageId, pageOfBlock } from '../domain/book';
+import { editPiece, restoreBlock } from '../domain/edit';
 import type { Book, Doc } from '../domain/types';
 import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
 import type { Draft } from '../input/draft';
 import { readEpub } from '../input/epub';
 import { readPdf } from '../input/pdf';
 import { readPages, type ReadReport } from '../input/readPages';
-import { addBook, deleteBook, dropPages, getDoc, listBooks, listUsage, patchBook, setMark } from '../store/db';
+import { addBook, addPages, changeBlock, deleteBook, deletePhotos, dropPages, getDoc, listBooks, listUsage, pageOrder, patchBook, setMark } from '../store/db';
 import { keepAwake } from './awake';
 import { backupPanel, restoreButton } from './backup';
 import { openCoverSheet, renderCover, showCoverEditor } from './cover';
@@ -89,49 +90,85 @@ function showLocked(message?: string) {
   );
 }
 
+type Pick1 = (props: Record<string, string | boolean>, use: (files: File[]) => void) => HTMLInputElement;
+/** 파일 고르는 숨은 칸을 만들어 준다. 고르면 판을 닫는다 */
+const picker = (close: () => void): Pick1 => (props, use) => {
+  const input = h('input', { type: 'file', class: 'hidden', ...props });
+  input.addEventListener('change', () => { const files = [...(input.files ?? [])]; if (files.length) { close(); use(files); } });
+  return input;
+};
+/** 사진 찍기·고르기·PDF. 새 책과 쪽 더 넣기가 함께 쓴다 */
+function pageInputs(pick: Pick1, photos: (files: File[]) => void, pdf: (file: File) => void) {
+  // 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다
+  const camera = pick({ accept: 'image/*', capture: 'environment', 'data-testid': 'camera-input' }, photos);
+  const album = pick({ accept: 'image/*', multiple: true, 'data-testid': 'photo-input' }, photos);
+  const file = pick({ accept: 'application/pdf', 'data-testid': 'pdf-input' }, (f) => pdf(f[0]!));
+  return {
+    items: [sheetItem('사진 찍기', () => camera.click()), sheetItem('사진 고르기', () => album.click()), sheetItem('PDF 파일', () => file.click())],
+    inputs: [camera, album, file],
+  };
+}
+const engineNote = () => h('p', { class: 'muted' }, engineName() === 'claude' ? '사진 읽기: 유료' : '사진 읽기: 무료 · 풀이 없음');
+
 function addSheet() {
-  const engine = getEngine(engineName());
   openSheet('책 넣기', (close) => {
-    const pick = (props: Record<string, string | boolean>, use: (files: File[]) => void) => {
-      const input = h('input', { type: 'file', class: 'hidden', ...props });
-      input.addEventListener('change', () => { const files = [...(input.files ?? [])]; if (files.length) { close(); use(files); } });
-      return input;
-    };
-    // 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다
-    const camera = pick({ accept: 'image/*', capture: 'environment', 'data-testid': 'camera-input' }, showPhotos);
-    const photos = pick({ accept: 'image/*', multiple: true, 'data-testid': 'photo-input' }, showPhotos);
-    const pdf = pick({ accept: 'application/pdf', 'data-testid': 'pdf-input' }, (f) => void addPdf(f[0]!));
+    const pick = picker(close), { items, inputs } = pageInputs(pick, (f) => showPhotos(f), (f) => void addPdf(f));
     const epub = pick({ accept: 'application/epub+zip,.epub', 'data-testid': 'epub-input' }, (f) => void addEpub(f[0]!));
     return [
-      sheetItem('사진 찍기', () => camera.click()), sheetItem('사진 고르기', () => photos.click()),
-      sheetItem('PDF 파일', () => pdf.click()), sheetItem('EPUB 전자책 파일', () => epub.click()),
-      h('p', { class: 'muted' }, engine.canExplain ? '사진 읽기: 유료' : '사진 읽기: 무료 · 풀이 없음'),
+      ...items, sheetItem('EPUB 전자책 파일', () => epub.click()), engineNote(),
       h('p', { class: 'muted' }, '교보문고·예스24처럼 잠금(DRM)이 걸린 전자책은 가져올 수 없어요.'),
-      camera, photos, pdf, epub,
+      ...inputs, epub,
     ];
   });
 }
 
+/** 이미 있는 책에 넣기. here: 지금 읽는 쪽의 순서, 맨 뒤를 읽고 있으면 없음 */
+interface Target { doc: Doc; here?: number }
+
+/** 쪽 더 넣기. 지금 읽는 쪽 뒤에도 넣을 수 있다. block: 지금 읽는 칸 */
+async function addPagesSheet(doc: Doc, block: string) {
+  const { here, last } = await pageOrder(doc.id, pageId(doc.id, Number(pageOfBlock(block)))).catch(() => ({ here: 0, last: 0 }));
+  const target: Target = here && here < last ? { doc, here } : { doc };
+  openSheet('쪽 더 넣기', (close) => {
+    const { items, inputs } = pageInputs(picker(close), (f) => showPhotos(f, target), (f) => void addToBook(target.doc.id, undefined, async (show, signal) => (await readPdf(f, signal, show)).drafts));
+    return [...items, h('p', { class: 'muted' }, 'PDF는 책의 맨 뒤에 들어가요.'), engineNote(), ...inputs];
+  });
+}
+
 // ---- 사진: 순서·방향 확인 ----
-function showPhotos(files: File[]) {
-  const turns = files.map(() => 0);
-  const urls = files.map((f) => URL.createObjectURL(f));
-  const title = h('input', { value: files[0]!.name.replace(/\.[^.]+$/, ''), style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
-  const thumbs = h('div', { class: 'thumbs' },
-    ...files.map((f, i) => {
-      const img = h('img', { src: urls[i]!, alt: f.name });
-      return h('div', { class: 'thumb' }, img, h('div', { class: 'muted' }, `${i + 1}쪽`),
-        h('button', { onclick: () => { turns[i] = (turns[i]! + 1) % 4; img.style.transform = `rotate(${turns[i]! * 90}deg)`; } }, '↻ 돌리기'));
-    }));
-  const done = () => urls.forEach((u) => URL.revokeObjectURL(u));
+/** 제목을 비웠고 글에서도 제목을 못 찾았을 때 */
+const dateTitle = () => { const d = new Date(); return `${d.getMonth() + 1}월 ${d.getDate()}일에 넣은 책`; };
+
+function showPhotos(files: File[], target?: Target) {
+  let photos = files.map((file) => ({ file, turns: 0, url: URL.createObjectURL(file) }));
+  const done = () => photos.forEach((p) => URL.revokeObjectURL(p.url));
+  const title = h('input', { class: 'field', placeholder: '비워 두면 책 속 첫 제목', 'aria-label': '제목' });
+  const keep = h('input', { type: 'checkbox' });
+  keep.checked = target?.doc.keepPhotos !== false;
+  const where = h('select', { class: 'field', 'aria-label': '넣을 곳' }, h('option', { value: '' }, '맨 뒤'), target?.here ? h('option', { value: String(target.here) }, `지금 읽는 ${target.here}쪽 뒤`) : '');
+  const thumbs = h('div', { class: 'thumbs' });
+  const draw = () => thumbs.replaceChildren(...photos.map((p, i) => {
+    const img = h('img', { src: p.url, alt: p.file.name, style: `transform:rotate(${p.turns * 90}deg)` });
+    const move = (by: number) => { const next = [...photos]; [next[i], next[i + by]] = [next[i + by]!, next[i]!]; photos = next; draw(); };
+    const swap = (label: string, by: number) => { const b = h('button', { 'aria-label': `${i + 1}번째 사진을 ${label}`, onclick: () => move(by) }, by < 0 ? '←' : '→'); b.disabled = !photos[i + by]; return b; };
+    return h('div', { class: 'thumb' }, img, h('div', { class: 'thumb-order' }, swap('앞으로', -1), h('span', {}, String(i + 1)), swap('뒤로', 1)),
+      h('button', { onclick: () => { p.turns = (p.turns + 1) % 4; img.style.transform = `rotate(${p.turns * 90}deg)`; } }, '↻ 돌리기'));
+  }));
+  draw();
+  const start = () => {
+    done();
+    const drafts = photos.map((p) => ({ photo: p.file, turns: p.turns }));
+    if (target) return void addToBook(target.doc.id, where.value ? Number(where.value) : undefined, async () => drafts, keep.checked);
+    const typed = title.value.trim();
+    void importBook('글자 읽는 중', async () => ({ title: typed || dateTitle(), source: 'photo', pages: drafts.length, drafts }), { keepPhotos: keep.checked, findTitle: !typed });
+  };
   screen(
-    h('header', {}, backButton(() => { done(); showHome(); }), h('h1', {}, '사진 확인')),
-    h('div', { class: 'card' },
-      h('label', { class: 'muted' }, '제목'), title,
-      h('p', { class: 'muted' }, '넣은 순서가 쪽 순서예요. 옆으로 누운 사진은 알아서 세우지만, 거꾸로면 돌려 주세요. 한 쪽씩, 밝은 곳에서 화면 가득 찍으면 글자를 더 잘 읽어요.'),
-      thumbs,
-      h('button', { class: 'primary', onclick: () => { done(); void importBook('글자 읽는 중', async () => ({ title: title.value.trim() || '제목 없음', source: 'photo', pages: files.length, drafts: files.map((photo, i) => ({ photo, turns: turns[i]! })) })); } }, '글자 읽기 시작'),
-    ),
+    h('header', {}, backButton(() => { done(); if (target) void openDoc(target.doc.id); else void showHome(); }), h('h1', {}, target ? '쪽 더 넣기' : '사진 확인')),
+    target ? (target.here ? h('label', { class: 'field-label' }, '넣을 곳', where) : null) : h('label', { class: 'field-label' }, '제목', title),
+    h('p', { class: 'muted' }, '이 순서대로 들어가요. 옆으로 누운 사진은 알아서 세우지만, 거꾸로면 돌려 주세요. 한 쪽씩, 밝은 곳에서 화면 가득 찍으면 글자를 더 잘 읽어요.'),
+    thumbs,
+    h('label', { class: 'check' }, keep, '글자와 비교할 수 있게 작은 사진을 남겨요'),
+    h('button', { class: 'wide primary', onclick: start }, '글자 읽기 시작'),
   );
 }
 
@@ -163,16 +200,22 @@ const addEpub = (file: File) => importBook('전자책 여는 중', async (show) 
   return { ...book, title: book.title || file.name.replace(/\.epub$/i, '') };
 });
 
-async function importBook(title: string, open: (show: Show, signal: AbortSignal) => Promise<Draft>) {
+/** findTitle: 읽은 글의 첫 제목을 책 제목으로 */
+async function importBook(title: string, open: (show: Show, signal: AbortSignal) => Promise<Draft>, { keepPhotos = true, findTitle = false } = {}) {
   const work = new AbortController(), show = progressScreen(title, work), sleep = keepAwake();
   try {
     const { drafts, ...info } = await open(show, work.signal);
     if (work.signal.aborted) return showHome();
-    const book: Book = { ...info, id: newId(), createdAt: new Date().toISOString(), engine: drafts.some((d) => 'photo' in d) ? engineName() : 'free' };
+    const book: Book = { ...info, id: newId(), createdAt: new Date().toISOString(), engine: drafts.some((d) => 'photo' in d) ? engineName() : 'free', ...(keepPhotos ? {} : { keepPhotos }) };
     await addBook(newBundle(book, drafts)); // 한 번에 저장해서, 쪽이 몇 개 빠진 책이 생기지 않는다
     void navigator.storage?.persist?.(); // 저장 공간이 모자라도 브라우저가 책을 지우지 않게 부탁한다
     const report = await read(book.id, work.signal, show);
-    if ((await getDoc(book.id))?.blocks.length) return void openAfter(book.id, report, work.signal.aborted);
+    const made = await getDoc(book.id);
+    if (made?.blocks.length) {
+      const first = findTitle && made.blocks.find((b) => b.kind === 'heading');
+      if (first) await patchBook(book.id, { title: first.text.slice(0, 40) });
+      return void openAfter(book.id, report, work.signal.aborted);
+    }
     // 한 쪽도 못 읽었으면 빈 책을 꽂아 두지 않는다
     await deleteBook(book.id);
     showHome(work.signal.aborted ? undefined : report.stopped ?? report.reason ?? '글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
@@ -183,9 +226,27 @@ async function importBook(title: string, open: (show: Show, signal: AbortSignal)
   }
 }
 
+/** 이미 있는 책에 쪽 더 넣기 */
+async function addToBook(id: string, after: number | undefined, open: (show: Show, signal: AbortSignal) => Promise<Draft['drafts']>, keepPhotos?: boolean) {
+  const work = new AbortController(), show = progressScreen('쪽 더 넣는 중', work), sleep = keepAwake();
+  try {
+    const drafts = await open(show, work.signal);
+    if (work.signal.aborted) return void openDoc(id);
+    if (keepPhotos !== undefined) await patchBook(id, { keepPhotos });
+    await addPages(id, drafts, after);
+    const report = await read(id, work.signal, show);
+    await openAfter(id, report, work.signal.aborted, `${drafts.length}쪽을 더 넣었어요.`);
+  } catch (e) {
+    await openDoc(id);
+    toastError(e);
+  } finally {
+    sleep();
+  }
+}
+
 /** 남은 쪽을 읽는다. 저장하지 못해도 읽은 데까지는 책에 남아 있으므로 던지지 않고 알린다 */
 const read = (id: string, signal: AbortSignal, show: Show): Promise<ReadReport> =>
-  readPages(id, getEngine(engineName()), signal, show).catch((e: unknown) => ({ read: 0, failed: 0, stopped: e instanceof Error ? e.message : '읽지 못했어요.' }));
+  getDoc(id).then((d) => readPages(id, getEngine(engineName()), signal, show, d?.keepPhotos !== false)).catch((e: unknown) => ({ read: 0, failed: 0, stopped: e instanceof Error ? e.message : '읽지 못했어요.' }));
 
 async function retry(id: string) {
   const work = new AbortController(), show = progressScreen('못 읽은 쪽 읽는 중', work), sleep = keepAwake();
@@ -195,9 +256,9 @@ async function retry(id: string) {
 }
 
 /** 책을 열고, 빠진 쪽이 있으면 알린다 */
-async function openAfter(id: string, report: ReadReport, cancelled: boolean) {
+async function openAfter(id: string, report: ReadReport, cancelled: boolean, good?: string) {
   const doc = await openDoc(id), left = unread(doc?.gaps ?? []);
-  if (!left.length) return;
+  if (!left.length) { if (good) toast(good, true); return; }
   const why = report.stopped ?? report.reason;
   toast(cancelled ? `멈췄어요. 읽은 쪽은 저장했고, ${pageNames(left)}은 나중에 이어서 읽을 수 있어요.` : `${pageNames(left)}을 읽지 못했어요. 나머지는 저장했어요.${why ? ' ' + why : ''}`, cancelled);
 }
@@ -298,6 +359,20 @@ async function openDoc(id: string): Promise<Doc | undefined> {
     mark: (at, mark) => setMark(id, at, mark),
     place: placeSaver(id),
     paid: engineName() === 'claude',
+    edit: async (block, piece, text, place) => {
+      try {
+        await changeBlock(id, block, (page, marks) => (text === null ? restoreBlock(page, marks, block) : editPiece(page, marks, block, piece, text)));
+        await patchBook(id, { place });
+      } catch (e) { return toastError(e); }
+      void openDoc(id);
+    },
+    addPages: (block) => void addPagesSheet(doc, block),
+    dropPhotos: async () => {
+      if (!confirm('이 책의 교재 사진을 지울까요? 글은 그대로 남지만, 사진과 비교할 수 없게 돼요.')) return;
+      try { await deletePhotos(id); } catch (e) { return toastError(e); }
+      await openDoc(id);
+      toast('교재 사진을 지웠어요. 글은 그대로예요.', true);
+    },
     decorate: () => void openPrint(id),
     cover: () => void editCover(id),
     remove,

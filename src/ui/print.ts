@@ -3,6 +3,7 @@
 import { fitOnePage, PAPER, PAPER_RANGES, paperLook, squeeze, type PaperLook } from '../domain/paper';
 import { getTheme, THEMES, type ThemeId } from '../domain/themes';
 import type { Book, Doc } from '../domain/types';
+import { plainText } from '../domain/structure';
 import { verify } from '../domain/verify';
 import { visibleText } from '../domain/watermark';
 import { deviceId, owner } from '../store/settings';
@@ -108,7 +109,8 @@ export function showPrint(doc: Doc, act: PrintActions): void {
   panel.hidden = true;
   const toggle = h('button', { 'aria-expanded': 'false', onclick: () => { panel.hidden = !panel.hidden; toggle.setAttribute('aria-expanded', String(!panel.hidden)); toggle.textContent = panel.hidden ? '여백·글자' : '접기'; } }, '여백·글자');
 
-  const checked = verify(doc.originalText ?? '', shownText(article));
+  // 직접 고친 책은 고친 글과 견준다. 고친 것 자체는 경고할 일이 아니다
+  const checked = verify(doc.edits.length ? plainText(doc.blocks) : doc.originalText ?? '', shownText(article));
   const root = h('div', { class: 'print-page', 'data-testid': 'print' }, pageRule,
     h('header', { class: 'no-print' }, act.backButton(() => void saving.then(act.back)), h('h1', {}, '인쇄'), h('div', { class: 'p-count' }, prev, count, next)),
     desk,

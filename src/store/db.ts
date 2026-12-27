@@ -1,8 +1,9 @@
 // 기기 DB (IndexedDB). 서버에 문서를 두지 않는다 (N1, 설계 D4)
-// 표 넷: books(책 정보) · pages(쪽) · images(그림, 못 읽은 쪽의 사진) · marks(형광펜).
+// 표 넷: books(책 정보) · pages(쪽) · images(전자책 그림, 교재 사진) · marks(형광펜).
 // 뒤의 셋은 번호가 "책/…"로 시작해서, 책 번호만 알면 한 권 것을 모두 찾는다.
-import { assemble, fromOldDoc, markId, photoId, type OldDoc } from '../domain/book';
+import { assemble, fromOldDoc, insertPages, markId, pageId, pageOfBlock, photoId, type OldDoc, type PageDraft } from '../domain/book';
 import type { UsageRecord } from '../domain/cost';
+import type { BlockMarks, Edited } from '../domain/edit';
 import type { Book, Bundle, Doc, ImageRecord, MarkRecord, PageRecord } from '../domain/types';
 import { oldReadingPlace } from './settings';
 
@@ -128,13 +129,51 @@ export async function unreadPages(book: string): Promise<PageRecord[]> {
   return pages.filter((p) => p.status !== 'done').sort((a, b) => a.order - b.order);
 }
 export const pagePhoto = (page: string) => run('readonly', (s) => { const r = s('images').get(photoId(page)) as IDBRequest<ImageRecord | undefined>; return () => r.result?.blob; });
-/** 쪽 저장. 다 읽은 쪽은 사진을 지운다 */
+/** 쪽 저장. 다 읽은 쪽의 큰 사진은 지우고, 줄인 사진이 있으면 그 자리에 둔다 */
 export const savePage = (page: PageRecord, images: ImageRecord[] = []) => run('readwrite', (s) => {
   s('pages').put(page);
-  for (const x of images) s('images').put(x);
   if (page.status === 'done') s('images').delete(photoId(page.id));
+  for (const x of images) s('images').put(x);
   return nothing;
 });
+/** 이 쪽의 순서와 마지막 쪽의 순서 */
+export const pageOrder = (book: string, page: string) => run('readonly', (s) => {
+  const r = s('pages').getAll(partsOf(book)) as IDBRequest<PageRecord[]>;
+  return () => ({ here: r.result.find((p) => p.id === page)?.order ?? 0, last: Math.max(0, ...r.result.map((p) => p.order)) });
+});
+
+/** 이미 있는 책에 쪽 더 넣기. after: 이 순서의 쪽 뒤 (없으면 맨 뒤) */
+export const addPages = (id: string, drafts: PageDraft[], after?: number) => run('readwrite', (s) => {
+  const book = s('books').get(id) as IDBRequest<Book | undefined>, pages = s('pages').getAll(partsOf(id)) as IDBRequest<PageRecord[]>;
+  pages.onsuccess = () => { if (book.result) putBundle(s, { marks: [], ...insertPages(book.result, pages.result, drafts, after) }); };
+  return nothing;
+});
+
+/** 한 칸 고치기. 글과 형광펜을 함께 바꾼다 */
+export const changeBlock = (book: string, block: string, fn: (page: PageRecord, marks: BlockMarks) => Edited) => run('readwrite', (s) => {
+  const at = markId(book, block);
+  const page = s('pages').get(pageId(book, Number(pageOfBlock(block)))) as IDBRequest<PageRecord | undefined>;
+  const marks = s('marks').getAll(IDBKeyRange.bound(at + ':', at + ';', false, true)) as IDBRequest<MarkRecord[]>; // 글자 순서에서 : 바로 다음이 ;이다
+  marks.onsuccess = () => {
+    if (!page.result) return;
+    const made = fn(page.result, new Map(marks.result.map((m) => [Number(m.id.slice(at.length + 1)), { color: m.color, text: m.text }])));
+    s('pages').put(made.page);
+    for (const m of marks.result) s('marks').delete(m.id);
+    for (const [i, m] of made.marks) s('marks').put({ id: `${at}:${i}`, ...m } satisfies MarkRecord);
+  };
+  return nothing;
+});
+
+/** 이 책의 교재 사진을 지우고, 앞으로도 남기지 않는다. 아직 못 읽은 쪽의 사진은 둔다 */
+export const deletePhotos = (id: string) => run('readwrite', (s) => {
+  const book = s('books').get(id) as IDBRequest<Book | undefined>, pages = s('pages').getAll(partsOf(id)) as IDBRequest<PageRecord[]>;
+  pages.onsuccess = () => {
+    for (const p of pages.result) if (p.status === 'done') s('images').delete(photoId(p.id));
+    if (book.result) s('books').put({ ...book.result, keepPhotos: false });
+  };
+  return nothing;
+});
+
 /** 못 읽은 쪽 빼기 */
 export const dropPages = (book: string, pages: string[]) => run('readwrite', (s) => {
   for (const id of pages) { s('pages').delete(id); s('images').delete(photoId(id)); }
