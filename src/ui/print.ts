@@ -28,7 +28,7 @@ export function showPrint(initial: Doc, act: PrintActions): void {
   let saving: Promise<void> = Promise.resolve();
 
   const text = visibleText(owner(), deviceId(), new Date());
-  const article = renderBlocks(doc.blocks, { watermark: text, hiddenId: deviceId(), explanations: doc.explanations });
+  const article = renderBlocks(doc.blocks, { watermark: text, explanations: doc.explanations });
   const view = h('div', { class: 'p-view' }, article);
   const paper = h('div', { class: 'paper', 'data-testid': 'paper' }, view, watermark(text));
   const frame = h('div', { class: 'p-frame' }, paper);

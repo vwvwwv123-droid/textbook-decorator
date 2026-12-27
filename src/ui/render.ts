@@ -1,19 +1,15 @@
 // 칸 목록 → 테마 입힌 화면 (F5) + 워터마크 (F7)
 import { getTheme, splitHeadingNumber, type ThemeId } from '../domain/themes';
 import type { Block, Explanation } from '../domain/types';
-import { encodeHidden } from '../domain/watermark';
 import { h } from './dom';
 
 export interface RenderOptions {
   watermark: string; // 보이는 워터마크 글
-  hiddenId: string; // 숨은 워터마크 (기기번호)
   explanations?: Explanation[]; // 해설 상자 (F9, 원문 아님)
 }
 
 export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
   const root = h('article', { class: 'doc' });
-
-  let hiddenPlaced = false;
   const explainAfter = new Map<number, string[]>();
   for (const x of opt.explanations ?? []) explainAfter.set(x.afterBlock, [...(explainAfter.get(x.afterBlock) ?? []), x.text]);
   for (const [i, b] of blocks.entries()) {
@@ -24,12 +20,7 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
         root.append(h(tag, { class: 'th' }, num ? h('span', { class: 'num' }, num) : null, title));
         break;
       }
-      case 'paragraph': {
-        const text = hiddenPlaced ? b.text : b.text + encodeHidden(opt.hiddenId);
-        hiddenPlaced = true;
-        root.append(h('p', {}, text));
-        break;
-      }
+      case 'paragraph': root.append(h('p', {}, b.text)); break;
       case 'code': root.append(h('pre', {}, b.text)); break;
       case 'math': root.append(h('div', { class: 'math' }, b.text)); break;
       case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;

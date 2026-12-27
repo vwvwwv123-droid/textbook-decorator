@@ -1,7 +1,9 @@
 // 원문 대조 (F8, N3): "내용은 바꾸지 않는다"를 기계로 확인한다.
 // 원문 = 엔진이 읽은 글자 그대로(칸으로 나누기 전). 화면 = 꾸민 뒤 실제로 보이는 글자.
-// 띄어쓰기·줄바꿈·숨은 워터마크 글자는 모양이라 비교에서 뺀다. 글자가 하나라도 다르면 알려 준다.
-import { stripHidden } from './watermark';
+// 띄어쓰기·줄바꿈·눈에 안 보이는 글자는 모양이라 비교에서 뺀다. 글자가 하나라도 다르면 알려 준다.
+
+/** 눈에 안 보이는 글자(폭 0 문자) 지우기. 전자책·PDF 글에 섞여 있을 때가 있다 */
+const stripHidden = (text: string) => text.replace(/[\u{200b}\u{200c}\u{2060}]/gu, '');
 
 export interface Change {
   kind: 'missing' | 'added' | 'changed';

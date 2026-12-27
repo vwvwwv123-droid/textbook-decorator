@@ -1,6 +1,5 @@
 // 인쇄 화면: 테마, 여백·글자, 한 장에 맞추기, 워터마크
 import { expect, test, type Page } from '@playwright/test';
-import { decodeHidden } from '../src/domain/watermark';
 import { add, home, more, setting } from './app';
 import { makeEpub } from './epub';
 import { makePdf } from './pdf';
@@ -38,7 +37,7 @@ test('테마 바꾸기 → 다시 열어도 유지 (F5)', async ({ page }) => {
   await expect(page.getByTestId('paper')).toHaveAttribute('data-theme', 'warm');
 });
 
-test('워터마크: 이름이 찍히고, 본문 글에 숨은 기기번호 (F7)', async ({ page }) => {
+test('워터마크: 이름이 찍히고, 본문에는 아무것도 섞지 않는다 (F7)', async ({ page }) => {
   await page.goto('/');
   await setting(page, '워터마크 설정');
   await page.getByLabel('워터마크 이름').fill('테스트사용자');
@@ -47,10 +46,7 @@ test('워터마크: 이름이 찍히고, 본문 글에 숨은 기기번호 (F7)'
   await openPrint(page);
   await expect(page.locator('.doc .wm-foot')).toContainText('테스트사용자');
   await expect(page.locator('.doc .wm-foot')).toContainText('공유 금지');
-  const id = await page.evaluate(() => localStorage.getItem('deviceId'));
-  const para = (await page.locator('.doc p').first().textContent()) ?? '';
-  expect(para).toContain('Consistent hashing spreads data across nodes.');
-  expect(decodeHidden(para)).toBe(id);
+  expect(await page.locator('.doc p').first().textContent()).toBe('Consistent hashing spreads data across nodes.'); // 눈에 안 보이는 글자도 없다
 });
 
 test('여백·글자: 화면의 장 수가 실제 인쇄와 같고, 다시 열어도 남는다 (F6)', async ({ page }) => {
