@@ -1,7 +1,7 @@
 // 책을 잃지 않게 (점검 보고서 1단계): 백업·되살리기, 저장 실패 안내, 설정 바로 저장, 가려지지 않는 첫 줄
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { add, home, more, openBars } from './app';
+import { add, home, more, openBars, setting } from './app';
 import { makeEpub } from './epub';
 import { makePdf } from './pdf';
 
@@ -32,8 +32,10 @@ test('백업: 데이터를 모두 지워도 책·형광펜·표지·그림·읽�
   await page.getByRole('radio', { name: '토마토' }).click();
   await page.getByRole('button', { name: '이 표지로 하기' }).click();
   await home(page);
-  await page.getByRole('button', { name: '설정' }).click();
+  await setting(page, '사진 읽기');
+  await page.getByRole('radio', { name: '유료' }).click();
   await page.getByLabel('Claude API 키').fill('sk-ant-secret');
+  await setting(page, '백업');
   await expect(page.getByTestId('last-backup')).toHaveText('아직 백업한 적이 없어요.');
   await shot(page, 'settings');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '백업 파일 만들기' }).click()]);
@@ -115,7 +117,7 @@ test('설정 저장소가 막혀도 앱이 열린다', async ({ page }) => {
   });
   await page.goto('/');
   await home(page);
-  await page.getByRole('button', { name: '설정' }).click();
+  await setting(page, '책장 색');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('radio', { name: '세이지' }).click();
   await expect(page.getByRole('alert')).toContainText('설정을 저장하지 못했어요');
@@ -123,16 +125,18 @@ test('설정 저장소가 막혀도 앱이 열린다', async ({ page }) => {
 
 test('설정: 고치고 뒤로 가도 남는다', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: '설정' }).click();
+  await setting(page, '워터마크 설정');
   await page.getByLabel('워터마크 이름').fill('빵집 주인');
-  await page.getByRole('radio', { name: '유료 (Claude API)' }).click();
+  await setting(page, '사진 읽기');
+  await page.getByRole('radio', { name: '유료' }).click();
   await page.getByLabel('환율').fill('1500');
   await page.goBack(); // 갤럭시 뒤로 가기
   await home(page);
   await page.reload();
-  await page.getByRole('button', { name: '설정' }).click();
+  await setting(page, '워터마크 설정');
+  await setting(page, '사진 읽기');
   await expect(page.getByLabel('워터마크 이름')).toHaveValue('빵집 주인');
-  await expect(page.getByRole('radio', { name: '유료 (Claude API)' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: '유료' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByLabel('환율')).toHaveValue('1500');
 });
 
@@ -142,6 +146,7 @@ test('읽기: 처음에는 글만 보이고, 메뉴를 열어도 첫 줄이 가�
   await expect(page.getByTestId('reader')).toBeVisible();
   await expect(page.getByRole('button', { name: '더보기' })).toBeHidden();
   await expect(page.getByText('가운데 메뉴')).toBeVisible();
+  await expect(page.getByText('공유 금지')).toHaveCount(0); // 워터마크는 인쇄 화면에만
   for (const [width, height] of [[360, 780], [780, 360], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
@@ -161,7 +166,7 @@ test('읽기: 처음에는 글만 보이고, 메뉴를 열어도 첫 줄이 가�
 test('테마: "1. 제목"의 점이 남아 원문과 같다', async ({ page }) => {
   await page.goto('/');
   await add(page, 'pdf', { name: 'dots.pdf', mimeType: 'application/pdf', buffer: makePdf(['1. Getting Started', '', 'Bread is counted every morning.', '', 'function count(bread) {', 'return 1;', '}']) });
-  await more(page, '테마·A4·인쇄');
+  await more(page, '인쇄');
   await expect(page.locator('.doc .num')).toHaveText('1.');
-  await expect(page.getByTestId('verify')).toContainText('원문과 같아요');
+  await expect(page.getByTestId('verify')).toHaveCount(0); // 원문과 다르면 여기에 경고가 나온다
 });

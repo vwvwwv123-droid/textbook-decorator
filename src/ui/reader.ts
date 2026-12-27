@@ -1,10 +1,10 @@
 // 읽기 화면: 평소에는 글만 보인다. 좌우를 누르면 넘기고, 가운데를 누르면 메뉴, 문장을 길게 누르면 형광펜.
 // 화면 크기가 바뀌면(돌리기·화면 나누기) 쪽을 다시 나누고 읽던 문장으로 돌아간다.
+import { formatCost, sumUsd } from '../domain/cost';
 import { PAPERS, sentenceParts, splitSections, toc } from '../domain/reading';
 import type { Block, Doc, MarkColor } from '../domain/types';
 import { verify } from '../domain/verify';
-import { encodeHidden, visibleText } from '../domain/watermark';
-import { deviceId, firstReading, owner, readerLook, readingPlace, setReaderLook, setReadingPlace, type ReaderLook } from '../store/settings';
+import { firstReading, krwPerUsd, readerLook, readingPlace, setReaderLook, setReadingPlace, type ReaderLook } from '../store/settings';
 import { h } from './dom';
 import { icon } from './icons';
 import { openSheet, sheetItem } from './sheet';
@@ -72,7 +72,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     h('button', { onclick: showToc }, '목차'), h('button', { onclick: showMarks }, '칠한 문장'), h('button', { onclick: showLook }, '글자·배경')));
   const first = firstReading(); // 처음 한 번은 아래 여백에 사용법을 적는다. 글을 가리지 않는 자리다
   const root = h('div', { class: 'reader', 'data-testid': 'reader' }, stage,
-    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, first ? '좌우 넘기기 · 가운데 메뉴 · 길게 눌러 형광펜' : visibleText(owner(), deviceId(), new Date())), count), top, bottom, pop);
+    h('div', { class: 'r-foot' }, h('span', { class: 'r-mark' }, first ? '좌우 넘기기 · 가운데 메뉴 · 길게 눌러 형광펜' : ''), count), top, bottom, pop);
   root.classList.toggle('first', first);
 
   // ---- 그리기 ----
@@ -81,10 +81,8 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = [];
     const s = sections[section]!;
-    let hidden = false; // 숨은 워터마크는 부분마다 첫 문단에
     flow.replaceChildren(...doc.blocks.slice(s.from, s.to).map((b, k) => {
       const i = s.from + k, el = renderBlock(b, i);
-      if (!hidden && b.kind === 'paragraph') { el.append(encodeHidden(deviceId())); hidden = true; }
       if (b.kind === 'figure' && b.image) {
         const url = URL.createObjectURL(b.image);
         urls.push(url);
@@ -256,8 +254,9 @@ export function showReader(initial: Doc, act: ReaderActions): void {
 
   function more() {
     openSheet('더보기', (close) => [
-      sheetItem('테마·A4·인쇄', () => { close(); act.decorate(); }),
-      sheetItem('원문 확인', () => { close(); openSheet('원문 확인', () => [verifyBox(doc.originalText, doc.originalText === undefined ? { ok: true, sentences: 0 } : verify(doc.originalText, readerText(doc)))], 'reading'); }),
+      sheetItem('인쇄', () => { close(); act.decorate(); }),
+      sheetItem('원문 확인', () => { close(); openSheet('원문 확인', () => [verifyBox(doc, doc.originalText === undefined ? { ok: true, sentences: 0 } : verify(doc.originalText, readerText(doc))),
+        doc.usage?.length ? h('p', { 'data-testid': 'doc-cost' }, `이 책을 읽는 데 쓴 비용: ${formatCost(sumUsd(doc.usage), krwPerUsd())}`) : null], 'reading'); }),
       sheetItem(doc.cover ? '표지 바꾸기' : '표지 만들기', () => { close(); act.cover(); }),
       sheetItem('책 지우기', () => { close(); act.remove(); }),
     ], 'reading');

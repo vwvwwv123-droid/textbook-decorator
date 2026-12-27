@@ -28,4 +28,10 @@ export async function more(page: Page, item: string) {
   await page.getByRole('button', { name: item }).click();
 }
 
+/** 설정 열고 줄 하나 펼치기 */
+export async function setting(page: Page, row: '책장 색' | '백업' | '워터마크 설정' | '사진 읽기') {
+  if (!(await page.getByRole('heading', { name: '설정' }).isVisible())) await page.getByRole('button', { name: '설정' }).click();
+  await page.locator('summary', { hasText: row }).click();
+}
+
 export const home = (page: Page) => expect(page.getByRole('heading', { name: '책꾸' })).toBeVisible();

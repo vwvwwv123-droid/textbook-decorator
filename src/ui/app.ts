@@ -8,21 +8,17 @@ import { InputError } from '../input/error';
 import { readPdf } from '../input/pdf';
 import { rotatedCanvas } from '../input/photo';
 import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
-import { backupCard, restoreButton } from './backup';
+import { backupPanel, restoreButton } from './backup';
 import { openCoverSheet, renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
 import { icon } from './icons';
 import { installBox } from './install';
 import { goBack, setBack } from './nav';
 import { showReader } from './reader';
+import { showPrint } from './print';
 import { openSheet, sheetItem } from './sheet';
 import { toast, toastError } from './toast';
-import { verifyBox } from './verifyBox';
-import { renderBlocks, shownText } from './render';
 import { SHELF_COLORS, shelfLook } from '../domain/reading';
-import { verify } from '../domain/verify';
-import { DEFAULT_THEME, THEMES, type ThemeId } from '../domain/themes';
-import { visibleText } from '../domain/watermark';
 import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setReadingPlace, setShelfColor, shelfColor } from '../store/settings';
 
 const app = document.getElementById('app')!;
@@ -107,7 +103,7 @@ function addSheet() {
     return [
       sheetItem('사진 찍기', () => camera.click()), sheetItem('사진 고르기', () => photos.click()),
       sheetItem('PDF 파일', () => pdf.click()), sheetItem('EPUB 전자책 파일', () => epub.click()),
-      h('p', { class: 'muted' }, `사진을 읽는 엔진: ${engine.label}${engine.canExplain ? '' : ' · 해설 없음'}`),
+      h('p', { class: 'muted' }, engine.canExplain ? '사진 읽기: 유료' : '사진 읽기: 무료 · 풀이 없음'),
       h('p', { class: 'muted' }, '교보문고·예스24처럼 잠금(DRM)이 걸린 전자책은 가져올 수 없어요.'),
       camera, photos, pdf, epub,
     ];
@@ -201,26 +197,16 @@ async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'> & { expl
 }
 
 // ---- 설정 ----
+/** 누르면 펼쳐지는 줄 */
+const row = (title: string, short: Node, ...body: (Node | string)[]) =>
+  h('details', { class: 'set' }, h('summary', {}, h('b', {}, title), short), h('div', { class: 'set-in' }, ...body));
+
 async function showSettings() {
-  const input = (props: Record<string, string>) => h('input', { ...props, style: 'font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #ddd;width:100%' });
-  const name = input({ value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름' });
-  const key = input({ type: 'password', value: apiKey(), placeholder: 'sk-ant-...', 'aria-label': 'Claude API 키', autocomplete: 'off' });
-  const rate = input({ type: 'number', value: String(krwPerUsd()), 'aria-label': '환율', min: '1' });
+  const input = (props: Record<string, string>) => h('input', { ...props, class: 'field' });
   // 바꾸는 대로 바로 저장한다. 저장 버튼을 두면 뒤로 갔을 때 고친 것이 말없이 사라진다
   const keep = (saved: boolean) => { if (!saved) toast('설정을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.'); };
-  name.addEventListener('input', () => keep(setOwner(name.value)));
-  key.addEventListener('input', () => keep(setApiKey(key.value)));
-  rate.addEventListener('input', () => { if (Number(rate.value) > 0) keep(setKrwPerUsd(Number(rate.value))); });
-  const engine = engineName();
-  const engineRadios = h('div', { class: 'row', role: 'radiogroup', 'aria-label': '엔진' },
-    ...(['free', 'claude'] as const).map((n) => {
-      const b = h('button', { role: 'radio', class: n === engine ? 'chip on' : 'chip', 'aria-checked': String(n === engine) }, n === 'free' ? '무료 (Tesseract)' : '유료 (Claude API)');
-      b.addEventListener('click', () => { keep(setEngineName(n)); engineRadios.querySelectorAll('button').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); }); });
-      return b;
-    }));
-  const modelSel = h('select', { 'aria-label': '모델', style: 'font:inherit;padding:8px;border-radius:10px;width:100%' },
-    ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === model()) o.selected = true; return o; }));
-  modelSel.addEventListener('change', () => keep(setModel(modelSel.value as ModelId)));
+
+  // 책장 색
   const own = h('input', { type: 'color', 'aria-label': '책장 색 직접 고르기' });
   own.value = shelfColor();
   const shelf = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '책장 색' },
@@ -233,29 +219,54 @@ async function showSettings() {
   };
   own.addEventListener('input', () => pickShelf(own.value));
   shelf.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.color === shelfColor())));
+
+  // 워터마크
+  const name = input({ value: owner(), placeholder: '예: 홍길동', 'aria-label': '워터마크 이름' });
+  const nameNow = h('span', {});
+  const drawName = () => { nameNow.textContent = owner() || '이름 없음'; };
+  name.addEventListener('input', () => { keep(setOwner(name.value)); drawName(); });
+  drawName();
+
+  // 사진 읽기 (엔진)
+  const key = input({ type: 'password', value: apiKey(), placeholder: 'sk-ant-...', 'aria-label': 'Claude API 키', autocomplete: 'off' });
+  key.addEventListener('input', () => keep(setApiKey(key.value)));
+  const rate = input({ type: 'number', value: String(krwPerUsd()), 'aria-label': '환율', min: '1' });
+  rate.addEventListener('input', () => { if (Number(rate.value) > 0) keep(setKrwPerUsd(Number(rate.value))); });
+  const modelSel = h('select', { 'aria-label': '모델', class: 'field' },
+    ...MODELS.map((m) => { const o = h('option', { value: m.id }, `${m.name} — ${m.note}`); if (m.id === model()) o.selected = true; return o; }));
+  modelSel.addEventListener('change', () => keep(setModel(modelSel.value as ModelId)));
+  const paid = h('div', {},
+    h('label', { class: 'muted' }, '모델', modelSel),
+    h('label', { class: 'muted' }, 'Claude API 키', key),
+    h('p', { class: 'muted' }, '키는 이 기기에만 저장돼요. 지우려면 칸을 비우세요.'),
+    h('label', { class: 'muted' }, '환율 (1달러 = ?원)', rate));
+  const free = h('p', { class: 'muted' }, '무료는 가끔 글자를 잘못 읽고, 어려운 곳의 풀이가 없어요.');
+  const engineNow = h('span', {});
+  const engines = (['free', 'claude'] as const).map((n) => ({ n, b: h('button', { role: 'radio', onclick: () => { keep(setEngineName(n)); drawEngine(); } }, n === 'free' ? '무료' : '유료 (더 정확)') }));
+  const drawEngine = () => {
+    const now = engineName();
+    engines.forEach(({ n, b }) => b.setAttribute('aria-checked', String(n === now)));
+    engineNow.textContent = now === 'free' ? '무료' : '유료';
+    paid.hidden = now === 'free';
+    free.hidden = now !== 'free';
+  };
+  drawEngine();
+
   const docs = await listDocs().catch((): Doc[] => []); // 책장을 못 열어도 설정은 바꿀 수 있게
   const total = sumUsd(docs.flatMap((d) => d.usage ?? []));
   const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
+  const backup = backupPanel(docs, restored);
 
   screen(
     h('header', {}, backButton(() => showHome()), h('h1', {}, '설정')),
+    row('책장 색', h('i', {}), shelf, h('div', { class: 'own' }, h('label', {}, own, '직접 고르기'))),
+    row('백업', backup.short, ...backup.body),
+    row('워터마크 설정', nameNow,
+      h('p', { class: 'muted' }, '인쇄한 종이에 이름이 흐리게 찍혀요. 비워 두면 「개인 사용」으로 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'), name),
+    row('사진 읽기', engineNow,
+      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': '사진 읽기' }, ...engines.map((x) => x.b)), free, paid,
+      ...(pages ? [h('p', { 'data-testid': 'total-cost' }, `지금까지 쓴 비용: ${pages}쪽 · ${formatCost(total, krwPerUsd())} · 쪽당 ${formatCost(total / pages, krwPerUsd())}`)] : [])),
     h('p', { class: 'muted' }, '바꾸면 바로 저장돼요.'),
-    h('div', { class: 'card' }, h('b', {}, '책장 색'), shelf, h('div', { class: 'own' }, h('label', {}, own, '직접 고르기'))),
-    backupCard(docs, restored),
-    h('div', { class: 'card' },
-      h('b', {}, '워터마크 이름'),
-      h('p', { class: 'muted' }, '화면과 인쇄물에 흐리게 찍혀요. 기기번호 ' + deviceId().slice(0, 6) + '도 함께 찍혀요.'),
-      name),
-    h('div', { class: 'card' },
-      h('b', {}, '엔진'), engineRadios,
-      h('p', { class: 'muted' }, '⚠ 출시 전에는 유료 엔진이 필수예요. 무료 엔진은 해설이 없고 휘어진 사진을 자주 틀려요.'),
-      h('label', { class: 'muted' }, '모델'), modelSel,
-      h('label', { class: 'muted' }, 'Claude API 키'), key,
-      h('p', { class: 'muted' }, '키는 이 기기 브라우저에만 저장돼요. 혼자 쓸 때만 이 방식을 쓰고, 출시할 때는 중계 서버로 바꿔요(M5). 키를 지우려면 칸을 비우세요.'),
-      h('label', { class: 'muted' }, '환율 (1달러 = ?원)'), rate),
-    h('div', { class: 'card' },
-      h('b', {}, '지금까지 쓴 비용'),
-      h('p', { 'data-testid': 'total-cost' }, pages ? `${pages}쪽 · ${formatCost(total, krwPerUsd())} · 쪽당 ${formatCost(total / pages, krwPerUsd())}` : '아직 유료 엔진을 쓰지 않았어요.')),
   );
 }
 
@@ -269,7 +280,7 @@ async function openDoc(id: string) {
     screen,
     backButton: backButton(() => showHome()),
     save: saveDoc,
-    decorate: () => showDoc(id),
+    decorate: () => void openPrint(id),
     cover: () => void editCover(id),
     remove: async () => {
       if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
@@ -311,25 +322,9 @@ async function editCover(id: string) {
   showCoverEditor(doc, coverScreens(() => void openDoc(id)));
 }
 
-// ---- 꾸며서 인쇄 ----
-async function showDoc(id: string, a4 = false) {
+// ---- 인쇄 ----
+async function openPrint(id: string) {
   const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
-  const theme: ThemeId = doc.theme ?? DEFAULT_THEME;
-  const page = renderBlocks(doc.blocks, { theme, watermark: visibleText(owner(), deviceId(), new Date()), hiddenId: deviceId(), explanations: doc.explanations });
-  const sheet = h('div', { class: a4 ? 'sheet a4' : 'sheet' }, page);
-  const setTheme = async (t: ThemeId) => { try { await saveDoc({ ...doc, theme: t }); } catch (e) { return toastError(e); } void showDoc(id, a4); };
-  screen(
-    h('header', { class: 'no-print' }, backButton(() => void openDoc(id)), h('h1', {}, doc.title)),
-    h('div', { class: 'no-print toolbar' },
-      h('div', { class: 'row', role: 'radiogroup', 'aria-label': '테마' },
-        ...THEMES.map((t) => h('button', { role: 'radio', 'aria-checked': String(t.id === theme), class: t.id === theme ? 'chip on' : 'chip', onclick: () => setTheme(t.id),
-          style: `--chip:${t.vars['--t-accent']}` }, h('i', {}), t.name))),
-      h('div', { class: 'row' },
-        h('button', { class: a4 ? 'chip on' : 'chip', onclick: () => showDoc(id, !a4) }, a4 ? '화면 보기' : 'A4 보기'),
-        h('button', { class: 'chip', onclick: () => print() }, '인쇄'),
-        h('span', { class: 'muted', 'data-testid': 'doc-meta' }, `${doc.source === 'epub' ? '전자책' : doc.engine === 'claude' ? '유료 엔진 (Claude)' : '무료 엔진 (Tesseract)'} · ${lengthLabel(doc)}${doc.usage?.length ? ' · 비용 ' + formatCost(sumUsd(doc.usage), krwPerUsd()) : ''}`))),
-    verifyBox(doc.originalText, verify(doc.originalText ?? '', shownText(page))),
-    sheet,
-  );
+  showPrint(doc, { screen, backButton, save: saveDoc, back: () => void openDoc(id) });
 }

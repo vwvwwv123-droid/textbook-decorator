@@ -40,11 +40,13 @@ export function restoreButton(className: string, done: (message: string) => void
   return [button, input];
 }
 
-export function backupCard(docs: Doc[], done: (message: string) => void): HTMLElement {
-  const when = h('p', { 'data-testid': 'last-backup' });
+/** 설정의 백업 줄에 들어갈 것. short: 접혀 있을 때 보이는 짧은 말 */
+export function backupPanel(docs: Doc[], done: (message: string) => void): { short: HTMLElement; body: Node[] } {
+  const when = h('p', { 'data-testid': 'last-backup' }), short = h('span', {});
   const draw = () => {
     const last = lastBackup();
     const added = last ? docs.filter((d) => d.createdAt > last).length : 0;
+    short.textContent = !last ? '아직 없음' : added ? `그 뒤에 넣은 책 ${added}권` : new Date(last).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' });
     when.textContent = last ? `마지막 백업: ${new Date(last).toLocaleDateString('ko-KR')}${added ? ` · 그 뒤에 넣은 책 ${added}권` : ''}` : '아직 백업한 적이 없어요.';
   };
   draw();
@@ -54,9 +56,8 @@ export function backupCard(docs: Doc[], done: (message: string) => void): HTMLEl
     try { await download(); draw(); } catch (e) { toastError(e); } finally { make.disabled = false; }
   } }, '백업 파일 만들기');
   make.disabled = docs.length === 0;
-  return h('div', { class: 'card' },
-    h('b', {}, '백업'), when,
+  return { short, body: [when,
     h('p', { class: 'muted' }, '책, 형광펜, 표지, 읽던 곳을 파일 하나로 저장해요. 폰을 바꾸거나 브라우저 데이터를 지웠을 때 책꾸에서 되살릴 수 있어요. API 키는 들어가지 않아요.'),
     make, ...restoreButton('wide', done),
-    h('p', { class: 'muted' }, '이 파일에는 책 내용이 들어 있어요. 남에게 주지 말고, 내 드라이브처럼 폰 밖의 나만 보는 곳에 옮겨 두세요.'));
+    h('p', { class: 'muted' }, '이 파일에는 책 내용이 들어 있어요. 남에게 주지 말고, 내 드라이브처럼 폰 밖의 나만 보는 곳에 옮겨 두세요.')] };
 }

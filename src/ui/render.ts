@@ -5,16 +5,13 @@ import { encodeHidden } from '../domain/watermark';
 import { h } from './dom';
 
 export interface RenderOptions {
-  theme: ThemeId;
   watermark: string; // 보이는 워터마크 글
   hiddenId: string; // 숨은 워터마크 (기기번호)
   explanations?: Explanation[]; // 해설 상자 (F9, 원문 아님)
 }
 
 export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
-  const theme = getTheme(opt.theme);
-  const root = h('article', { class: 'doc', 'data-theme': theme.id });
-  for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v);
+  const root = h('article', { class: 'doc' });
 
   let hiddenPlaced = false;
   const explainAfter = new Map<number, string[]>();
@@ -50,10 +47,19 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
     }
     for (const text of explainAfter.get(i) ?? []) root.append(h('aside', { class: 'explain' }, text));
   }
-  root.append(h('div', { class: 'wm', 'aria-hidden': 'true', style: `background-image:url("${watermarkTile(opt.watermark)}")` }));
   root.append(h('div', { class: 'wm-foot' }, opt.watermark));
   return root;
 }
+
+/** 테마의 색·글꼴을 종이에 입힌다 */
+export function applyTheme(paper: HTMLElement, id: ThemeId): void {
+  const theme = getTheme(id);
+  paper.dataset.theme = theme.id;
+  for (const [k, v] of Object.entries(theme.vars)) paper.style.setProperty(k, v);
+}
+
+/** 종이마다 깔리는 흐린 글자 */
+export const watermark = (text: string) => h('div', { class: 'wm', 'aria-hidden': 'true', style: `background-image:url("${watermarkTile(text)}")` });
 
 /** 비스듬한 워터마크 글자 한 칸 (SVG). 배경으로 반복해서 깐다 */
 export function watermarkTile(text: string): string {
@@ -65,7 +71,7 @@ export function watermarkTile(text: string): string {
 /** 화면에 실제로 보이는 본문 글자 (워터마크·해설 제외). 칸마다 줄을 바꾼다 */
 export function shownText(doc: HTMLElement): string {
   return [...doc.children]
-    .filter((el) => !el.classList.contains('wm') && !el.classList.contains('wm-foot') && !el.classList.contains('explain'))
+    .filter((el) => !el.classList.contains('wm-foot') && !el.classList.contains('explain'))
     .map((el) => el.textContent ?? '')
     .join('\n');
 }

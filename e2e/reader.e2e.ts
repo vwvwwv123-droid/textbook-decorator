@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { add, home, more, openBars } from './app';
+import { add, home, more, openBars, setting } from './app';
 import { makeEpub } from './epub';
 
 const EPUB = { name: 'bread.epub', mimeType: 'application/epub+zip', buffer: makeEpub() };
@@ -94,7 +94,7 @@ test('글자·배경 설정과 책장 색이 다시 열어도 남는다', async 
   await page.getByRole('button', { name: '닫기' }).click();
   await page.reload();
   await home(page);
-  await page.getByRole('button', { name: '설정' }).click();
+  await setting(page, '책장 색');
   await page.getByRole('radio', { name: '세이지' }).click();
   await shot(page, 'phone_settings');
   await page.getByRole('button', { name: '뒤로' }).click();

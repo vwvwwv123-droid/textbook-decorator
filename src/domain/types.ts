@@ -1,6 +1,7 @@
 // 데이터 모델 (설계 3장). 화면·저장·엔진 코드를 모른다.
 import type { UsageRecord } from './cost';
 import type { Cover } from './cover';
+import type { PaperLook } from './paper';
 import type { ThemeId } from './themes';
 
 /** 교재 한 부분. 엔진이 읽은 글을 이 칸들로 나눈다 (F4) */
@@ -40,6 +41,8 @@ export interface Doc {
   originalText?: string;
   /** 고른 테마. 없으면 기본 테마 (F5) */
   theme?: ThemeId;
+  /** 인쇄 종이 설정. 책마다 글 길이가 달라서 책에 붙인다 */
+  paper?: PaperLook;
   /** 책장에 보이는 표지. 없으면 기본 표지 */
   cover?: Cover;
   /** 전자책의 장 (시작하는 칸 번호) */

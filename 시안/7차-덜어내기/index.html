@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>책꾸 덜어 내기 시안</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--k:#17181c;--line:#dcdfe4;--mut:#5d626c;--desk:#e3e8ec;--shelf:#6a6f73}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#fff;color:var(--k);font:16px/1.6 'Noto Sans KR','Malgun Gothic',sans-serif;word-break:keep-all}
+button,input,select{font:inherit;color:inherit}button{border:0;background:none;padding:0;cursor:pointer;text-align:left}:focus-visible{outline:3px solid #2447e6;outline-offset:2px}
+h1,h2,h3,p{margin:0}main{padding:28px max(5vw,16px) 60px}h1{font:400 clamp(28px,4vw,40px)/1.2 'Black Han Sans',sans-serif}h2{font-size:24px;margin:36px 0 2px}
+.row{display:flex;gap:28px;overflow-x:auto;padding:16px 4px 24px;scroll-snap-type:x mandatory}
+figure{margin:0;flex:none;width:min(344px,88vw);scroll-snap-align:start}figcaption{margin-top:12px;font-size:15px}figcaption b{display:block;font-size:18px}
+.ph{height:700px;border:8px solid #101114;border-radius:34px;overflow:hidden;background:#fff;position:relative;display:flex;flex-direction:column}
+.ph.now{overflow-y:auto;display:block}.ph.now img{display:block;width:100%}
+.hd{display:flex;align-items:center;gap:4px;padding:10px 14px 8px 6px;flex:none}.hd i{width:44px;height:44px;display:grid;place-items:center;font:400 30px/1 sans-serif}.hd h3{flex:1;font:400 25px/1.2 'Black Han Sans',sans-serif}
+.body{flex:1;overflow-y:auto}.mut{color:var(--mut);font-size:14px}
+.btn{display:grid;place-items:center;width:100%;min-height:50px;border:2px solid var(--k);font-weight:700;background:#fff}.btn.k{background:var(--k);color:#fff}
+/* 인쇄 */
+.desk{flex:1;background:var(--desk);overflow-y:auto;padding:20px 24px 0}
+.paper{background:var(--pg);color:var(--ink);font-family:var(--ff);aspect-ratio:210/297;padding:8.5%;font-size:9.5px;line-height:1.75;position:relative;overflow:hidden;box-shadow:0 1px 0 #0002}
+.paper h4{margin:0 0 9px;font-size:15px;display:flex;gap:7px;align-items:center}.paper h4 span{background:var(--ac);color:#fff;padding:0 6px;border-radius:var(--rd);font-size:.85em}.paper p{margin:0 0 7px}
+.paper .nt{background:var(--sf);border-radius:var(--rd);padding:6px 9px;margin:0 0 8px}.paper small{position:absolute;right:8.5%;bottom:5%;font-size:6.5px;opacity:.55}
+[data-t=mono]{--pg:#fff;--ink:#1d1d1f;--ac:#1d1d1f;--sf:#f2f2f2;--rd:2px;--ff:'Gowun Batang',serif}[data-t=warm]{--pg:#fffaf3;--ink:#3b2f2a;--ac:#e4572e;--sf:#fbeee2;--rd:7px;--ff:'Noto Sans KR',sans-serif}
+.foot{flex:none;padding:14px 18px 18px;border-top:8px solid var(--shelf);background:#fff}
+.seg{display:flex;margin-bottom:12px;border:2px solid var(--k)}.seg button{flex:1;min-height:44px;text-align:center}.seg [aria-checked=true]{background:var(--k);color:#fff;font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px 20px 0}.two .paper{font-size:4.6px;pointer-events:none}.two .paper h4{font-size:8px;margin-bottom:4px;gap:3px}.two .paper p{margin-bottom:3px}.two .paper .nt{padding:3px 4px;margin-bottom:4px}.two .paper small{font-size:3.5px}
+.two button{display:block}.two .f{border:2px solid var(--line);display:block}.two [aria-checked=true] .f{border-color:var(--k);outline:2px solid var(--k)}.two b{display:block;text-align:center;margin-top:8px;font-weight:500}.two [aria-checked=true] b{font-weight:700}
+/* 설정 */
+.ln{border-bottom:1px solid var(--line)}.ln>button{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:8px 20px}.ln>button b{flex:1;font-weight:700}.ln>button span{color:var(--mut);font-size:14px}
+.ln>button::after{content:"";width:9px;height:9px;border:solid var(--k);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-5px 3px 0 4px;transition:transform .15s}.ln.on>button::after{transform:rotate(-135deg);margin-top:5px}
+.in{display:none;padding:2px 20px 20px}.on>.in{display:block}.in p+p,.in .btn{margin-top:10px}
+.dot{width:22px;height:22px;border:1px solid #0003;display:inline-block;vertical-align:middle}
+.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.sw button{height:44px;border:1px solid #0003}.sw [aria-checked=true]{outline:3px solid var(--k);outline-offset:2px}
+.sec{padding:16px 20px 20px;border-bottom:1px solid var(--line)}.sec h4{margin:0 0 10px;font-size:16px}.sec .btn,.sec p+p{margin-top:10px}
+.fd{display:block;margin-top:12px;font-size:14px;font-weight:700}.fd input,.fd select{display:block;width:100%;min-height:46px;border:2px solid var(--k);border-radius:0;background:#fff;padding:6px 10px;font-size:16px;font-weight:400;margin-top:4px}
+</style></head><body><main>
+<h1>책꾸 덜어 내기 시안</h1><p>인쇄 화면과 설정 화면을 눌러 보고 하나씩 골라 주세요. 추천은 둘 다 ‘가’예요.</p>
+<h2>1. 인쇄</h2><p class="mut">종이는 폰 폭에 맞춰 통째로 보여요. 테마는 네 개에서 두 개로 줄였어요.</p>
+<div class="row">
+<figure><div class="ph now" tabindex="0" aria-label="지금 인쇄 화면"><img src="now-print.png" alt="지금 인쇄 화면"></div><figcaption><b>지금</b>테마 네 개와 단추가 종이 위에 쌓여 있어요</figcaption></figure>
+<figure><div class="ph" data-pick data-t="mono"><div class="hd"><i>‹</i><h3>인쇄</h3></div><div class="desk"><div class="paper"></div></div>
+<div class="foot"><div class="seg" role="radiogroup" aria-label="테마"><button role="radio" aria-checked="true" data-set="mono">깔끔하게</button><button role="radio" aria-checked="false" data-set="warm">따뜻하게</button></div><button class="btn k">인쇄하기</button></div></div><figcaption><b>가. 종이를 크게 (추천)</b>아래에서 테마를 누르면 큰 종이가 바로 바뀌어요</figcaption></figure>
+<figure><div class="ph"><div class="hd"><i>‹</i><h3>인쇄</h3></div><div class="body"><div class="two" role="radiogroup" aria-label="테마"><button role="radio" aria-checked="true"><span class="f" data-t="mono"><span class="paper" style="display:block"></span></span><b>깔끔하게</b></button><button role="radio" aria-checked="false"><span class="f" data-t="warm"><span class="paper" style="display:block"></span></span><b>따뜻하게</b></button></div><p class="mut" style="padding:20px 20px 0">고른 모양으로 A4에 인쇄해요.</p></div>
+<div class="foot"><button class="btn k">인쇄하기</button></div></div><figcaption><b>나. 두 장을 나란히</b>한눈에 비교되지만 글씨는 작아서 읽기 어려워요</figcaption></figure>
+</div>
+<h2>2. 설정</h2><p class="mut">개발자에게 하던 말(Tesseract, M5, 출시 전 필수)을 없애고, 엔진은 뒤로 뺐어요.</p>
+<div class="row">
+<figure><div class="ph now" tabindex="0" aria-label="지금 설정 화면"><img src="now-settings.png" alt="지금 설정 화면"></div><figcaption><b>지금</b>아래로 길게 내려야 끝까지 보여요</figcaption></figure>
+<figure><div class="ph"><div class="hd"><i>‹</i><h3>설정</h3></div><div class="body">
+<div class="ln"><button aria-expanded="false"><b>책장 색</b><i class="dot" data-now></i></button><div class="in" data-sw></div></div>
+<div class="ln on"><button aria-expanded="true"><b>백업</b><span>12월 27일</span></button><div class="in" data-bk></div></div>
+<div class="ln"><button aria-expanded="false"><b>워터마크 설정</b><span>이름 없음</span></button><div class="in"><p class="mut" style="margin-bottom:8px">인쇄한 종이에 이름이 흐리게 찍혀요. 비워 두면 ‘개인 사용’으로 찍혀요.</p><input class="nm" aria-label="워터마크 이름" placeholder="예: 홍길동" style="width:100%;min-height:46px;border:2px solid;padding:6px 10px"></div></div>
+<div class="ln"><button aria-expanded="false"><b>사진 읽기</b><span>무료</span></button><div class="in" data-en></div></div>
+</div></div><figcaption><b>가. 펼치는 줄 (추천)</b>내리지 않아도 네 줄이 한눈에 보이고, 누른 것만 펼쳐져요</figcaption></figure>
+<figure><div class="ph"><div class="hd"><i>‹</i><h3>설정</h3></div><div class="body">
+<div class="sec"><h4>책장 색</h4><div data-sw></div></div><div class="sec"><h4>백업</h4><div data-bk></div></div>
+<div class="ln"><button aria-expanded="false"><b>고급</b><span>워터마크, 사진 읽기</span></button><div class="in"><label class="fd">워터마크 설정<input placeholder="예: 홍길동"></label><p class="mut" style="margin-top:6px">인쇄한 종이에 이름이 흐리게 찍혀요. 비워 두면 ‘개인 사용’으로 찍혀요.</p><div data-en></div></div></div>
+</div></div><figcaption><b>나. 자주 쓰는 것은 펼쳐 두기</b>색과 백업은 바로 누르고, 나머지는 ‘고급’ 안에 있어요</figcaption></figure>
+</div></main>
+<script>
+const all=(s,r=document)=>[...r.querySelectorAll(s)];
+all('.paper').forEach(e=>e.innerHTML='<h4><span>1.</span>빵집의 아침</h4><p>작은 가게의 하루는 문을 여는 소리로 시작합니다. 주인은 어제 남은 빵의 수를 세고 오늘 구울 양을 정합니다.</p><p>너무 많이 구우면 버리게 되고, 너무 적게 구우면 손님이 돌아갑니다.</p><div class="nt"><b>알아 두기</b><br>날마다 적어 둔 숫자가 가장 좋은 선생님이 됩니다.</div><p>그래서 주인은 매일 저녁 팔린 빵과 남은 빵을 공책에 적습니다. 비 오는 날과 맑은 날도 함께 적습니다.</p><small>개인 사용 · 2026-12-27 · 공유 금지</small>');
+all('.two .paper div').forEach(d=>{const s=document.createElement('span');s.className='nt';s.style.display='block';s.innerHTML=d.innerHTML;d.replaceWith(s)});
+const C=['#e3e8ec','#dbe4dc','#e9e4da','#e3e1ec','#ffffff','#20252b'],N=['안개','세이지','모래','라벤더','흰색','밤'];
+all('[data-sw]').forEach(e=>e.innerHTML='<div class="sw" role="radiogroup" aria-label="책장 색">'+C.map((c,i)=>'<button role="radio" aria-checked="'+!i+'" aria-label="'+N[i]+'" style="background:'+c+'"></button>').join('')+'</div>');
+all('[data-now]').forEach(e=>e.style.background=C[0]);
+all('[data-bk]').forEach(e=>e.innerHTML='<p>마지막 백업: 2026. 12. 27.</p><button class="btn k">백업 파일 만들기</button><button class="btn">백업 파일로 되살리기</button><p class="mut">파일에 책 내용이 들어 있어요. 나만 보는 곳에 두세요.</p>');
+all('[data-en]').forEach(e=>{e.innerHTML='<div class="seg" role="radiogroup" aria-label="사진 읽기" style="margin-top:12px"><button role="radio" aria-checked="true">무료</button><button role="radio" aria-checked="false">유료 (더 정확)</button></div><p class="mut">무료는 가끔 글자를 잘못 읽고 풀이가 없어요.</p><div hidden><label class="fd">모델<select><option>Opus · 장당 약 100원</option><option>Sonnet · 장당 약 50원</option><option>Haiku · 장당 약 3원</option></select></label><label class="fd">Claude API 키<input type="password" placeholder="sk-ant-..."></label><p class="mut" style="margin-top:10px">지금까지 쓴 비용: 없음</p></div>'});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.getAttribute('role')==='radio'){const g=b.closest('[role=radiogroup]');all('[role=radio]',g).forEach(x=>x.setAttribute('aria-checked',x===b));
+  if(b.dataset.set)b.closest('[data-pick]').dataset.t=b.dataset.set;
+  const en=b.closest('[data-en]');if(en){const paid=b.textContent.startsWith('유료');en.lastElementChild.hidden=!paid;en.children[1].hidden=paid;const t=en.closest('.ln').querySelector('button>span');if(!en.closest('.ln').textContent.startsWith('고급'))t.textContent=paid?'유료':'무료'}
+  if(b.closest('.sw')){const d=b.closest('.ph').querySelector('[data-now]');if(d)d.style.background=b.style.background}}
+ else if(b.parentElement.classList.contains('ln'))b.setAttribute('aria-expanded',b.parentElement.classList.toggle('on'))});
+</script></body></html>

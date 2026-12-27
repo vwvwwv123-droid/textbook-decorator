@@ -13,8 +13,10 @@ test('사진 → 무료 엔진 글자 읽기', async ({ page }) => {
   for (let i = 0; i < Number(process.env.OCR_TURNS ?? 0); i++) await page.getByRole('button', { name: '↻ 돌리기' }).click();
   await page.getByRole('button', { name: '글자 읽기 시작' }).click();
   await expect(page.getByTestId('reader')).toBeVisible({ timeout: 280_000 });
-  await more(page, '테마·A4·인쇄');
+  await more(page, '원문 확인');
   console.log('VERIFY: ' + (await page.getByTestId('verify').innerText()));
+  await page.getByRole('button', { name: '닫기' }).click();
+  await more(page, '인쇄');
   console.log('OCR_RESULT_START\n' + (await page.locator('.doc').innerText()) + '\nOCR_RESULT_END');
   await page.screenshot({ path: process.env.OCR_SHOT ?? 'test-results/ocr.png', fullPage: true });
 });

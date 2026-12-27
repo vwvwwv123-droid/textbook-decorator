@@ -83,7 +83,7 @@ test('표지: 길게 누르기 → 사진 → 후보·색 고르기 → 책장, 
   // 표지·제목만 바뀌고 본문은 그대로
   await book.click();
   await more(page, '원문 확인');
-  await expect(page.getByTestId('verify')).toContainText('원문과 같아요');
+  await expect(page.getByTestId('verify')).toContainText('빠짐없이 들어 있어요');
 });
 
 test('표지: 손가락으로 길게 누르기, 짧게 누르기, 밀기', async ({ browser }) => {
