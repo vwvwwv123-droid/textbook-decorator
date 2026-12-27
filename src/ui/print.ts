@@ -2,11 +2,12 @@
 // 쪽은 읽기 화면처럼 단 나누기(CSS columns)로 만든다. 인쇄할 때는 단을 풀고 브라우저가 같은 여백으로 종이를 나눈다.
 import { fitOnePage, PAPER, PAPER_RANGES, paperLook, squeeze, type PaperLook } from '../domain/paper';
 import { getTheme, THEMES, type ThemeId } from '../domain/themes';
-import type { Doc } from '../domain/types';
+import type { Book, Doc } from '../domain/types';
 import { verify } from '../domain/verify';
 import { visibleText } from '../domain/watermark';
 import { deviceId, owner } from '../store/settings';
 import { h } from './dom';
+import { pageNames, unread } from './gaps';
 import { icon } from './icons';
 import { applyTheme, renderBlocks, shownText, watermark } from './render';
 import { clearToast, toastError } from './toast';
@@ -15,20 +16,19 @@ import { verifyBox } from './verifyBox';
 export interface PrintActions {
   screen: (...children: Node[]) => void;
   backButton: (go: () => void) => HTMLElement;
-  save: (doc: Doc) => Promise<void>;
+  save: (change: Partial<Pick<Book, 'theme' | 'paper'>>) => Promise<void>;
   back: () => void;
 }
 
 const COLUMN_GAP = 40;
 
-export function showPrint(initial: Doc, act: PrintActions): void {
-  let doc = initial;
+export function showPrint(doc: Doc, act: PrintActions): void {
   let look = paperLook(doc.paper);
   let page = 0, pages = 1;
   let saving: Promise<void> = Promise.resolve();
 
   const text = visibleText(owner(), deviceId(), new Date());
-  const article = renderBlocks(doc.blocks, { watermark: text, explanations: doc.explanations });
+  const article = renderBlocks(doc.blocks, { watermark: text, notes: doc.notes });
   const view = h('div', { class: 'p-view' }, article);
   const paper = h('div', { class: 'paper', 'data-testid': 'paper' }, view, watermark(text));
   const frame = h('div', { class: 'p-frame' }, paper);
@@ -63,10 +63,8 @@ export function showPrint(initial: Doc, act: PrintActions): void {
   }
 
   // ---- 저장: 앞의 저장이 끝난 다음에 이어서 (순서가 바뀌면 옛 값이 남는다) ----
-  function save(change: Partial<Doc>) {
-    doc = { ...doc, ...change };
-    const now = doc;
-    saving = saving.then(() => act.save(now)).then(clearToast, toastError);
+  function save(change: Parameters<PrintActions['save']>[0]) {
+    saving = saving.then(() => act.save(change)).then(clearToast, toastError);
   }
 
   // ---- 테마 ----
@@ -116,6 +114,7 @@ export function showPrint(initial: Doc, act: PrintActions): void {
     desk,
     h('div', { class: 'p-foot no-print' },
       doc.originalText !== undefined && !checked.ok ? verifyBox(doc, checked) : null, // 같을 때는 말하지 않는다
+      doc.gaps.length ? h('p', { class: 'muted p-note' }, `아직 못 읽은 ${pageNames(unread(doc.gaps))}은 인쇄에서 빠져요.`) : null,
       panel,
       h('div', { class: 'seg', role: 'radiogroup', 'aria-label': '테마' }, ...themes),
       h('div', { class: 'p-pair p-go' }, toggle, h('button', { class: 'primary', onclick: async () => { await document.fonts.ready; print(); } }, '인쇄하기'))));

@@ -2,15 +2,14 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { EPUB_MESSAGES, epubIsProtected } from '../domain/drm';
 import type { Block } from '../domain/types';
+import type { Draft } from './draft';
 import { InputError } from './error';
 
 const SKIP = new Set(['script', 'style', 'head', 'template', 'rt', 'rp']); // rt·rp: 글자 위의 읽는 법
 const BLOCKS = new Set('address article aside blockquote body center dd details div dl dt figcaption figure footer header hr li main nav ol p section table tbody thead tr ul'.split(' '));
 const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml' };
 
-export interface EpubBook { title: string; blocks: Block[]; original: string; chapters: { block: number; title: string }[] }
-
-export async function readEpub(file: Blob): Promise<EpubBook> {
+export async function readEpub(file: Blob): Promise<Draft> {
   let files: Record<string, Uint8Array>;
   try {
     files = unzipSync(new Uint8Array(await file.arrayBuffer()));
@@ -30,7 +29,8 @@ export async function readEpub(file: Blob): Promise<EpubBook> {
   const ncx = [...manifest.values()].find((m) => m.type === 'application/x-dtbncx+xml');
   const names = chapterNames(nav && { path: nav.path, xml: text(nav.path) }, ncx && { path: ncx.path, xml: text(ncx.path) });
 
-  const blocks: Block[] = [], original: string[] = [], chapters: EpubBook['chapters'] = [];
+  const drafts: Draft['drafts'] = [];
+  let chapters = 0;
   for (const ref of byName(opf, 'itemref')) {
     const item = manifest.get(ref.getAttribute('idref') ?? '');
     const source = item && item !== nav ? text(item.path) : null;
@@ -43,11 +43,11 @@ export async function readEpub(file: Blob): Promise<EpubBook> {
     const heading = made.find((b) => b.kind === 'heading');
     const name = names.get(item.path) ?? (heading?.kind === 'heading' ? heading.text : '');
     // 이름 없는 조각(표지, 장의 뒷부분)은 앞 장에 붙인다
-    if (name || chapters.length === 0) chapters.push({ block: blocks.length, title: name || '처음' });
-    for (const b of made) blocks.push(b);
-    original.push(plain(body));
+    const starts = !!name || chapters === 0;
+    if (starts) chapters++;
+    drafts.push({ reading: { blocks: made, original: plain(body), chapters: starts ? [{ block: 0, title: name || '처음' }] : [] } });
   }
-  return { title: byName(opf, 'title')[0]?.textContent?.trim() ?? '', blocks, original: original.join('\n'), chapters };
+  return { title: byName(opf, 'title')[0]?.textContent?.trim() ?? '', source: 'epub', pages: chapters, drafts };
 }
 
 function parse(source: string): Document {

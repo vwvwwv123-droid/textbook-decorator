@@ -8,7 +8,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Page } from './claudeSchema';
 import { usageRecord, type ModelId } from '../domain/cost';
 import type { Block } from '../domain/types';
-import type { Engine, PageImage, ReadResult } from './types';
+import { EngineError, type Engine, type PageImage, type ReadResult } from './types';
 
 const SYSTEM = `You turn a photo of a textbook page into structured data for a study app.
 The app re-styles the page, so the original wording must stay exactly the same.
@@ -33,8 +33,6 @@ type ParseFn = (params: Record<string, unknown>) => Promise<{
   usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null };
 }>;
 
-export class EngineError extends Error {}
-
 /** 테스트에서 바꿔 끼우는 부분 (가짜 API, 사진 변환) */
 export interface ClaudeDeps {
   parse?: ParseFn;
@@ -50,7 +48,7 @@ export function createClaudeEngine(settings: ClaudeSettings, deps: ClaudeDeps = 
     label: `유료 엔진 (Claude ${settings.model.replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2')})`,
     canExplain: true,
     async read(page: PageImage, onProgress): Promise<ReadResult> {
-      if (!settings.apiKey) throw new EngineError('설정에서 Claude API 키를 넣어 주세요.');
+      if (!settings.apiKey) throw new EngineError('설정에서 Claude API 키를 넣어 주세요.', { stop: true });
       onProgress?.(0.1, '사진 보내는 중');
       const data = await encode(page);
       onProgress?.(0.3, 'Claude가 읽는 중');
@@ -78,18 +76,19 @@ export function createClaudeEngine(settings: ClaudeSettings, deps: ClaudeDeps = 
       try {
         res = await call(params);
       } catch (e) {
-        throw new EngineError(apiErrorMessage(e, SDK));
+        throw apiError(e, SDK);
       }
       onProgress?.(1, '완료');
-      if (res.stop_reason === 'refusal') throw new EngineError('Claude가 이 페이지 처리를 거절했어요.');
-      if (res.stop_reason === 'max_tokens') throw new EngineError('페이지가 너무 길어 답이 잘렸어요. 사진을 나눠 찍어 주세요.');
+      const usage = usageRecord(res.model, res.usage);
+      if (res.stop_reason === 'refusal') throw new EngineError('Claude가 이 페이지 처리를 거절했어요.', { usage });
+      if (res.stop_reason === 'max_tokens') throw new EngineError('페이지가 너무 길어 답이 잘렸어요. 사진을 나눠 찍어 주세요.', { usage });
       const out = res.parsed_output;
-      if (!out) throw new EngineError('Claude 답을 읽지 못했어요. 다시 시도해 주세요.');
+      if (!out) throw new EngineError('Claude 답을 읽지 못했어요. 다시 시도해 주세요.', { usage });
       return {
         blocks: out.blocks.map(toBlock),
         original: out.transcript,
         explanations: out.explanations.filter((x) => x.afterBlock >= 0 && x.afterBlock < out.blocks.length),
-        usage: usageRecord(res.model, res.usage),
+        usage,
       };
     },
   };
@@ -104,14 +103,15 @@ export function toBlock(b: Page['blocks'][number]): Block {
   }
 }
 
-function apiErrorMessage(e: unknown, Anthropic: typeof import('@anthropic-ai/sdk').default): string {
-  if (e instanceof Anthropic.AuthenticationError) return 'API 키가 맞지 않아요. 설정에서 확인해 주세요.';
-  if (e instanceof Anthropic.PermissionDeniedError) return '이 API 키로는 쓸 수 없는 모델이에요.';
-  if (e instanceof Anthropic.RateLimitError) return '요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.';
-  if (e instanceof Anthropic.BadRequestError) return /credit/i.test(e.message) ? '충전한 크레딧이 부족해요. Console에서 충전해 주세요.' : '요청이 거절됐어요: ' + e.message;
-  if (e instanceof Anthropic.APIConnectionError) return '인터넷 연결을 확인해 주세요.';
-  if (e instanceof Anthropic.APIError) return 'Claude API 오류: ' + e.message;
-  return e instanceof Error ? e.message : 'Claude API 오류';
+function apiError(e: unknown, Anthropic: typeof import('@anthropic-ai/sdk').default): EngineError {
+  const stop = (message: string) => new EngineError(message, { stop: true });
+  if (e instanceof Anthropic.AuthenticationError) return stop('API 키가 맞지 않아요. 설정에서 확인해 주세요.');
+  if (e instanceof Anthropic.PermissionDeniedError) return stop('이 API 키로는 쓸 수 없는 모델이에요.');
+  if (e instanceof Anthropic.RateLimitError) return stop('요청이 너무 많아요. 잠시 뒤 다시 시도해 주세요.');
+  if (e instanceof Anthropic.BadRequestError) return /credit/i.test(e.message) ? stop('충전한 크레딧이 부족해요. Console에서 충전해 주세요.') : new EngineError('요청이 거절됐어요: ' + e.message);
+  if (e instanceof Anthropic.APIConnectionError) return stop('인터넷 연결을 확인해 주세요.');
+  if (e instanceof Anthropic.APIError) return stop('Claude API 오류: ' + e.message);
+  return new EngineError(e instanceof Error ? e.message : 'Claude API 오류');
 }
 
 /** 사진을 긴 변 2,576px 이하 JPEG로 줄여 보낸다 (더 크면 어차피 API가 줄이고, 보내는 시간만 길어진다) */

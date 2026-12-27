@@ -22,7 +22,7 @@ test('백업: 데이터를 모두 지워도 책·형광펜·표지·그림·읽�
   await page.goto('/');
   await add(page, 'epub', EPUB);
   await expect(page.locator('.flow')).toContainText('아침');
-  await paint(page, '1:1');
+  await paint(page, '1.1:1');
   await expect(page.locator('.flow [data-mark=pink]')).toHaveCount(1);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
@@ -85,12 +85,12 @@ test('저장 공간이 꽉 차면 형광펜을 되돌리고 알려 준다', asyn
     w.full = true;
     IDBObjectStore.prototype.put = function (...a) { if (w.full) throw new DOMException('꽉 참', 'QuotaExceededError'); return put.apply(this, a); };
   });
-  await paint(page, '1:1');
+  await paint(page, '1.1:1');
   await expect(page.getByRole('alert')).toContainText('저장 공간이 부족해서');
   await expect(page.locator('.flow [data-mark]')).toHaveCount(0);
   await shot(page, 'full');
   await page.evaluate(() => { (window as unknown as { full?: boolean }).full = false; });
-  await paint(page, '1:1');
+  await paint(page, '1.1:1');
   await expect(page.locator('.flow [data-mark=pink]')).toHaveCount(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
@@ -153,7 +153,7 @@ test('읽기: 처음에는 글만 보이고, 메뉴를 열어도 첫 줄이 가�
     expect(await page.locator('.r-mark').evaluate((e) => e.scrollWidth <= e.clientWidth), '사용법이 잘리지 않는다').toBe(true);
     await openBars(page);
     await page.waitForTimeout(300);
-    const line = await page.locator('.flow [data-s="0:0"]').evaluate((e) => e.getClientRects()[0]!.top);
+    const line = await page.locator('.flow [data-s="1.0:0"]').evaluate((e) => e.getClientRects()[0]!.top);
     const bar = await page.locator('.r-top').evaluate((e) => e.getBoundingClientRect().bottom);
     expect(line, `${width}×${height}`).toBeGreaterThanOrEqual(bar);
     await shot(page, `bars_${width}`);

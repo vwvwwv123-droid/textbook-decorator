@@ -1,16 +1,18 @@
-// 화면: 목록 → 넣기(사진·PDF) → 처리 → 보기
+// 화면: 목록 → 넣기(사진·PDF·전자책) → 쪽마다 읽어 저장 → 보기
 import { getEngine } from '../engine';
-import type { Doc, Explanation } from '../domain/types';
-import type { UsageRecord } from '../domain/cost';
+import { newBundle } from '../domain/book';
+import type { Book, Doc } from '../domain/types';
 import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
+import type { Draft } from '../input/draft';
 import { readEpub } from '../input/epub';
-import { InputError } from '../input/error';
 import { readPdf } from '../input/pdf';
-import { rotatedCanvas } from '../input/photo';
-import { deleteDoc, getDoc, listDocs, saveDoc } from '../store/db';
+import { readPages, type ReadReport } from '../input/readPages';
+import { addBook, deleteBook, dropPages, getDoc, listBooks, listUsage, patchBook, setMark } from '../store/db';
+import { keepAwake } from './awake';
 import { backupPanel, restoreButton } from './backup';
 import { openCoverSheet, renderCover, showCoverEditor } from './cover';
 import { h } from './dom';
+import { openGapSheet, pageNames, unread } from './gaps';
 import { icon } from './icons';
 import { installBox } from './install';
 import { goBack, setBack } from './nav';
@@ -19,7 +21,7 @@ import { showPrint } from './print';
 import { openSheet, sheetItem } from './sheet';
 import { toast, toastError } from './toast';
 import { SHELF_COLORS, shelfLook } from '../domain/reading';
-import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setReadingPlace, setShelfColor, shelfColor } from '../store/settings';
+import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setShelfColor, shelfColor } from '../store/settings';
 
 const app = document.getElementById('app')!;
 
@@ -47,7 +49,7 @@ function applyShelfColor(color: string) {
 }
 
 /** 쪽수 표시. 전자책은 화면마다 쪽이 달라져서 장 수로 보여 준다 */
-const lengthLabel = (d: Doc) => (d.source === 'epub' ? `${d.pages}장` : `${d.pages}쪽`);
+const lengthLabel = (d: Book) => (d.source === 'epub' ? `${d.pages}장` : `${d.pages}쪽`);
 
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -57,14 +59,14 @@ function newId() {
 export async function showHome(message?: string, good = false) {
   setBack(null);
   applyShelfColor(shelfColor());
-  let docs: Doc[];
-  try { docs = await listDocs(); } catch { return showLocked(message); }
+  let docs: Book[];
+  try { docs = await listBooks(); } catch { return showLocked(message); }
   screen(
     h('header', { class: 'home' }, h('h1', {}, '책꾸'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
     message ? (good ? h('div', { class: 'notice', role: 'status' }, message) : errorBox(message)) : null,
     h('div', { class: 'shelves' },
       ...docs.map((d) =>
-        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(() => void showHome())))),
+        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openCoverSheet(d, coverScreens(d.id, () => void showHome())))),
       h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'on-shelf' }, h('span', { class: 'cover-add' }, icon('plus')))),
     ),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
@@ -98,8 +100,8 @@ function addSheet() {
     // 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다
     const camera = pick({ accept: 'image/*', capture: 'environment', 'data-testid': 'camera-input' }, showPhotos);
     const photos = pick({ accept: 'image/*', multiple: true, 'data-testid': 'photo-input' }, showPhotos);
-    const pdf = pick({ accept: 'application/pdf', 'data-testid': 'pdf-input' }, (f) => void processPdf(f[0]!));
-    const epub = pick({ accept: 'application/epub+zip,.epub', 'data-testid': 'epub-input' }, (f) => void processEpub(f[0]!));
+    const pdf = pick({ accept: 'application/pdf', 'data-testid': 'pdf-input' }, (f) => void addPdf(f[0]!));
+    const epub = pick({ accept: 'application/epub+zip,.epub', 'data-testid': 'epub-input' }, (f) => void addEpub(f[0]!));
     return [
       sheetItem('사진 찍기', () => camera.click()), sheetItem('사진 고르기', () => photos.click()),
       sheetItem('PDF 파일', () => pdf.click()), sheetItem('EPUB 전자책 파일', () => epub.click()),
@@ -128,72 +130,76 @@ function showPhotos(files: File[]) {
       h('label', { class: 'muted' }, '제목'), title,
       h('p', { class: 'muted' }, '넣은 순서가 쪽 순서예요. 옆으로 누운 사진은 알아서 세우지만, 거꾸로면 돌려 주세요. 한 쪽씩, 밝은 곳에서 화면 가득 찍으면 글자를 더 잘 읽어요.'),
       thumbs,
-      h('button', { class: 'primary', onclick: () => { done(); processPhotos(files, turns, title.value.trim() || '제목 없음'); } }, '글자 읽기 시작'),
+      h('button', { class: 'primary', onclick: () => { done(); void importBook('글자 읽는 중', async () => ({ title: title.value.trim() || '제목 없음', source: 'photo', pages: files.length, drafts: files.map((photo, i) => ({ photo, turns: turns[i]! })) })); } }, '글자 읽기 시작'),
     ),
   );
 }
 
-function progressScreen(title: string) {
+// ---- 넣기: 사진·PDF·전자책이 모두 이 길로 온다 ----
+type Show = (ratio: number, text: string) => void;
+
+/** 진행 막대와 취소. 갤럭시 뒤로 가기도 취소다 */
+function progressScreen(title: string, work: AbortController): Show {
   const bar = h('progress', { max: '1', value: '0' });
-  const label = h('p', { class: 'muted' }, '준비 중');
+  const label = h('p', { class: 'muted', role: 'status' }, '준비 중');
+  const cancel = h('button', { class: 'wide', onclick: () => stop() }, '취소');
+  const stop = () => {
+    if (work.signal.aborted) return;
+    work.abort();
+    cancel.disabled = true;
+    label.textContent = '멈추는 중. 읽던 쪽이 끝나면 저장하고 멈춰요.';
+  };
+  setBack(stop);
   screen(h('header', {}, h('h1', {}, title)), h('div', { class: 'card' }, label, bar,
-    h('p', { class: 'muted' }, '사진은 처음 한 번 글자 데이터를 받느라 오래 걸려요.')));
-  return (ratio: number, text: string) => { bar.value = ratio; label.textContent = text; };
+    h('p', { class: 'muted' }, '한 쪽을 읽을 때마다 저장해요.' + (engineName() === 'free' ? ' 사진은 처음 한 번 글자 데이터를 받느라 오래 걸려요.' : ''))), cancel);
+  return (ratio, text) => { bar.value = ratio; label.textContent = text; };
 }
 
-async function processPhotos(files: File[], turns: number[], title: string) {
-  const engine = getEngine(engineName());
-  setBack(null);
-  const set = progressScreen('글자 읽는 중');
+const addPdf = (file: File) => importBook('PDF 읽는 중', async (show, signal) => ({ ...await readPdf(file, signal, show), title: file.name.replace(/\.pdf$/i, '') }));
+const addEpub = (file: File) => importBook('전자책 여는 중', async (show) => {
+  show(0.3, '글자 꺼내는 중');
+  await new Promise((r) => setTimeout(r, 30)); // 안내 글자가 화면에 먼저 보이게
+  const book = await readEpub(file);
+  return { ...book, title: book.title || file.name.replace(/\.epub$/i, '') };
+});
+
+async function importBook(title: string, open: (show: Show, signal: AbortSignal) => Promise<Draft>) {
+  const work = new AbortController(), show = progressScreen(title, work), sleep = keepAwake();
   try {
-    const blocks = [];
-    const original: string[] = [];
-    const explanations: Explanation[] = [];
-    const usage: UsageRecord[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const canvas = await rotatedCanvas(files[i]!, turns[i]!);
-      const r = await engine.read(canvas, (p, t) => set((i + p) / files.length, `${i + 1}/${files.length}쪽 · ${t}`));
-      // 해설 번호는 쪽 안의 칸 번호라, 앞쪽 칸 수만큼 밀어 준다
-      explanations.push(...(r.explanations ?? []).map((x) => ({ ...x, afterBlock: x.afterBlock + blocks.length })));
-      blocks.push(...r.blocks);
-      original.push(r.original);
-      if (r.usage) usage.push(r.usage);
-    }
-    await finish({ title, source: 'photo', pages: files.length, blocks, originalText: original.join('\n'), engine: engine.name, explanations, usage });
+    const { drafts, ...info } = await open(show, work.signal);
+    if (work.signal.aborted) return showHome();
+    const book: Book = { ...info, id: newId(), createdAt: new Date().toISOString(), engine: drafts.some((d) => 'photo' in d) ? engineName() : 'free' };
+    await addBook(newBundle(book, drafts)); // 한 번에 저장해서, 쪽이 몇 개 빠진 책이 생기지 않는다
+    void navigator.storage?.persist?.(); // 저장 공간이 모자라도 브라우저가 책을 지우지 않게 부탁한다
+    const report = await read(book.id, work.signal, show);
+    if ((await getDoc(book.id))?.blocks.length) return void openAfter(book.id, report, work.signal.aborted);
+    // 한 쪽도 못 읽었으면 빈 책을 꽂아 두지 않는다
+    await deleteBook(book.id);
+    showHome(work.signal.aborted ? undefined : report.stopped ?? report.reason ?? '글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
   } catch (e) {
-    showHome(e instanceof Error ? e.message : '처리하지 못했어요.');
+    showHome(e instanceof Error ? e.message : '책을 넣지 못했어요.');
+  } finally {
+    sleep();
   }
 }
 
-async function processPdf(file: File) {
-  const engine = getEngine(engineName());
-  const set = progressScreen('PDF 읽는 중');
-  try {
-    const { blocks, original, pages } = await readPdf(file, engine, set);
-    await finish({ title: file.name.replace(/\.pdf$/i, ''), source: 'pdf', pages, blocks, originalText: original, engine: engine.name });
-  } catch (e) {
-    showHome(e instanceof InputError || e instanceof Error ? e.message : 'PDF를 처리하지 못했어요.');
-  }
+/** 남은 쪽을 읽는다. 저장하지 못해도 읽은 데까지는 책에 남아 있으므로 던지지 않고 알린다 */
+const read = (id: string, signal: AbortSignal, show: Show): Promise<ReadReport> =>
+  readPages(id, getEngine(engineName()), signal, show).catch((e: unknown) => ({ read: 0, failed: 0, stopped: e instanceof Error ? e.message : '읽지 못했어요.' }));
+
+async function retry(id: string) {
+  const work = new AbortController(), show = progressScreen('못 읽은 쪽 읽는 중', work), sleep = keepAwake();
+  const report = await read(id, work.signal, show);
+  sleep();
+  await openAfter(id, report, work.signal.aborted);
 }
 
-async function processEpub(file: File) {
-  const set = progressScreen('전자책 여는 중');
-  try {
-    set(0.3, '글자 꺼내는 중');
-    await new Promise((r) => setTimeout(r, 30)); // 안내 글자가 화면에 먼저 보이게
-    const book = await readEpub(file);
-    await finish({ title: book.title || file.name.replace(/\.epub$/i, ''), source: 'epub', pages: book.chapters.length, blocks: book.blocks, chapters: book.chapters, originalText: book.original, engine: 'free' });
-  } catch (e) {
-    showHome(e instanceof Error ? e.message : '전자책을 열지 못했어요.');
-  }
-}
-
-async function finish(d: Omit<Doc, 'id' | 'createdAt' | 'explanations'> & { explanations?: Explanation[] }) {
-  if (d.blocks.length === 0) return showHome('글자를 찾지 못했어요. 사진이 흐리거나 방향이 틀렸을 수 있어요.');
-  const doc: Doc = { ...d, id: newId(), createdAt: new Date().toISOString(), explanations: d.explanations ?? [] };
-  await saveDoc(doc);
-  void navigator.storage?.persist?.(); // 저장 공간이 모자라도 브라우저가 책을 지우지 않게 부탁한다
-  openDoc(doc.id);
+/** 책을 열고, 빠진 쪽이 있으면 알린다 */
+async function openAfter(id: string, report: ReadReport, cancelled: boolean) {
+  const doc = await openDoc(id), left = unread(doc?.gaps ?? []);
+  if (!left.length) return;
+  const why = report.stopped ?? report.reason;
+  toast(cancelled ? `멈췄어요. 읽은 쪽은 저장했고, ${pageNames(left)}은 나중에 이어서 읽을 수 있어요.` : `${pageNames(left)}을 읽지 못했어요. 나머지는 저장했어요.${why ? ' ' + why : ''}`, cancelled);
 }
 
 // ---- 설정 ----
@@ -252,9 +258,9 @@ async function showSettings() {
   };
   drawEngine();
 
-  const docs = await listDocs().catch((): Doc[] => []); // 책장을 못 열어도 설정은 바꿀 수 있게
-  const total = sumUsd(docs.flatMap((d) => d.usage ?? []));
-  const pages = docs.reduce((n, d) => n + (d.usage?.length ?? 0), 0);
+  // 책장을 못 열어도 설정은 바꿀 수 있게
+  const [docs, usage] = await Promise.all([listBooks().catch(() => []), listUsage().catch(() => [])]);
+  const total = sumUsd(usage), pages = usage.length;
   const backup = backupPanel(docs, restored);
 
   screen(
@@ -273,22 +279,54 @@ async function showSettings() {
 // ---- 읽기 ----
 const load = (id: string) => getDoc(id).catch((e: unknown) => { toastError(e); return undefined; });
 
-async function openDoc(id: string) {
+async function openDoc(id: string): Promise<Doc | undefined> {
   const doc = await load(id);
-  if (!doc) return showHome('문서를 찾지 못했어요.');
+  if (!doc) { void showHome('문서를 찾지 못했어요.'); return; }
+  const remove = async () => {
+    if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
+    try { await deleteBook(id); } catch (e) { return toastError(e); }
+    showHome();
+  };
+  const gaps = {
+    retry: () => void retry(id),
+    drop: async (pages: string[]) => { try { await dropPages(id, pages); } catch (e) { return toastError(e); } void openDoc(id); },
+  };
+  if (doc.blocks.length === 0) { showEmpty(doc, gaps, remove); return doc; }
   showReader(doc, {
     screen,
     backButton: backButton(() => showHome()),
-    save: saveDoc,
+    mark: (at, mark) => setMark(id, at, mark),
+    place: placeSaver(id),
+    paid: engineName() === 'claude',
     decorate: () => void openPrint(id),
     cover: () => void editCover(id),
-    remove: async () => {
-      if (!confirm('이 책을 지울까요? 칠한 문장도 함께 지워져요.')) return;
-      try { await deleteDoc(id); } catch (e) { return toastError(e); }
-      setReadingPlace(id, null);
-      showHome();
-    },
+    remove,
+    ...gaps,
   });
+  return doc;
+}
+
+/** 읽던 곳 저장. 빨리 넘길 때는 마지막 것만 저장한다. 실패해도 읽는 데는 지장이 없어 알리지 않는다 */
+function placeSaver(id: string) {
+  let next: string | null = null, busy = false;
+  return async (at: string) => {
+    next = at;
+    if (busy) return;
+    busy = true;
+    while (next) { const place = next; next = null; await patchBook(id, { place, readAt: new Date().toISOString() }).catch(() => {}); }
+    busy = false;
+  };
+}
+
+/** 읽은 쪽이 하나도 없는 책 (읽는 중에 앱이 꺼졌을 때) */
+function showEmpty(doc: Doc, gaps: { retry: () => void; drop: (pages: string[]) => void }, remove: () => void) {
+  const left = unread(doc.gaps);
+  screen(
+    h('header', {}, backButton(() => showHome()), h('h1', {}, doc.title)),
+    h('p', {}, left.length ? '아직 읽은 쪽이 없어요. 사진은 이 기기에 남아 있어요.' : '이 책에는 남은 쪽이 없어요.'),
+    left.length ? h('button', { class: 'wide primary', onclick: () => openGapSheet(left, left, engineName() === 'claude', gaps) }, `이어서 읽기 (${left.length}쪽)`) : null,
+    h('button', { class: 'wide', onclick: remove }, '책 지우기'),
+  );
 }
 
 /** 책장의 책: 누르면 열고, 길게 누르면 표지 설정 */
@@ -311,20 +349,20 @@ function holdable(book: HTMLElement, open: () => void, hold: () => void) {
   return book;
 }
 
-const coverScreens = (cancel: () => void) => ({ screen, backButton, save: async (next: Doc) => {
-  try { await saveDoc(next); } catch (e) { return toastError(e); } // 고르던 화면에 그대로 있어서 다시 누를 수 있다
+const coverScreens = (id: string, cancel: () => void) => ({ screen, backButton, save: async (change: Pick<Book, 'title' | 'cover'>) => {
+  try { await patchBook(id, change); } catch (e) { return toastError(e); } // 고르던 화면에 그대로 있어서 다시 누를 수 있다
   await showHome();
 }, cancel });
 
 async function editCover(id: string) {
   const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
-  showCoverEditor(doc, coverScreens(() => void openDoc(id)));
+  showCoverEditor(doc, coverScreens(id, () => void openDoc(id)));
 }
 
 // ---- 인쇄 ----
 async function openPrint(id: string) {
   const doc = await load(id);
   if (!doc) return showHome('문서를 찾지 못했어요.');
-  showPrint(doc, { screen, backButton, save: saveDoc, back: () => void openDoc(id) });
+  showPrint(doc, { screen, backButton, save: (change) => patchBook(id, change), back: () => void openDoc(id) });
 }

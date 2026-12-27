@@ -57,9 +57,8 @@ export function readerLook(): ReaderLook {
   try { return { ...base, ...(JSON.parse(get('reader') ?? '{}') as Partial<ReaderLook>) }; } catch { return base; }
 }
 export const setReaderLook = (l: ReaderLook) => put('reader', JSON.stringify(l));
-/** 읽던 곳: "칸번호:문장번호" */
-export const readingPlace = (id: string) => get('place:' + id);
-export const setReadingPlace = (id: string, place: string | null) => (place ? put('place:' + id, place) : put('place:' + id, null));
+/** 옛 읽던 곳 ("칸 순서:문장 순서"). 지금은 책 정보에 있고, 옛 책을 옮길 때만 읽는다 */
+export const oldReadingPlace = (id: string) => get('place:' + id);
 /** 읽기 화면 사용법을 처음 한 번만 보여 준다 */
 export const firstReading = () => { const first = !get('readerSeen'); put('readerSeen', '1'); return first; };
 

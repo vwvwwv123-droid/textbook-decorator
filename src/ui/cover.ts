@@ -3,7 +3,7 @@ import { coverArt, PHOTO_H, PHOTO_W } from '../domain/art';
 import { colorChoices, coverColors, cropArea, defaultCover, motifOf, picOf, PLAIN_STYLES, stylesFor, unpackArt, type Cover, type PhotoStyle, type Pic, type PlainStyle, type ShapeStyle } from '../domain/cover';
 import { unpackPrint } from '../domain/print';
 import { findBook, flattenQuad, type Point } from '../domain/quad';
-import type { Doc } from '../domain/types';
+import type { Book } from '../domain/types';
 import { readCoverTitle } from '../engine/free';
 import { coverCanvas, shapeMap, type CoverDrawing } from './coverArt';
 import { h } from './dom';
@@ -31,17 +31,17 @@ export function renderCover(title: string, id: string, cover: Cover | undefined,
 export interface CoverScreens {
   screen: (...children: (Node | string | null)[]) => void;
   backButton: (go: () => void) => HTMLElement;
-  save: (doc: Doc) => Promise<void>;
+  save: (change: Pick<Book, 'title' | 'cover'>) => Promise<void>;
   /** 저장하지 않고 돌아가기 */
   cancel: () => void;
 }
 
 /** 책장에서 길게 눌렀을 때: 표지 설정 판 */
-export const openCoverSheet = (doc: Doc, ui: CoverScreens) => editor(doc, ui).sheet();
+export const openCoverSheet = (doc: Book, ui: CoverScreens) => editor(doc, ui).sheet();
 /** 후보·색 고르기 화면. 저장을 눌러야 문서가 바뀐다 */
-export const showCoverEditor = (doc: Doc, ui: CoverScreens) => editor(doc, ui).pick();
+export const showCoverEditor = (doc: Book, ui: CoverScreens) => editor(doc, ui).pick();
 
-function editor(doc: Doc, ui: CoverScreens) {
+function editor(doc: Book, ui: CoverScreens) {
   const start = defaultCover(doc.id);
   let cover: Cover = doc.cover ?? { bg: start.bg, pop: start.pop, pic: picOf(undefined, doc.title), style: picOf(undefined, doc.title) === 'none' ? PLAIN_STYLES[start.shape]!.id : 'flat' };
   let title = doc.title;
@@ -120,7 +120,7 @@ function editor(doc: Doc, ui: CoverScreens) {
         h('div', { class: 'cover-styles', role: 'radiogroup', 'aria-label': '디자인' }, ...styles.map((x) => x.b)),
         h('div', { class: 'pick-label' }, '색', colorName),
         h('div', { class: 'cover-colors', role: 'radiogroup', 'aria-label': '색' }, ...chips.map((x) => x.b), own),
-        h('button', { class: 'wide primary', onclick: () => void ui.save({ ...doc, title: shown(), cover }) }, '이 표지로 하기'))),
+        h('button', { class: 'wide primary', onclick: () => void ui.save({ title: shown(), cover }) }, '이 표지로 하기'))),
     );
   }
 

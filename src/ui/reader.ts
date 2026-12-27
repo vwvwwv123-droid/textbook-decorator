@@ -1,20 +1,27 @@
 // 읽기 화면: 평소에는 글만 보인다. 좌우를 누르면 넘기고, 가운데를 누르면 메뉴, 문장을 길게 누르면 형광펜.
 // 화면 크기가 바뀌면(돌리기·화면 나누기) 쪽을 다시 나누고 읽던 문장으로 돌아간다.
+import { sentenceAt } from '../domain/book';
 import { formatCost, sumUsd } from '../domain/cost';
 import { PAPERS, sentenceParts, splitSections, toc } from '../domain/reading';
-import type { Block, Doc, MarkColor } from '../domain/types';
+import type { Doc, Gap, MarkColor, MarkRecord } from '../domain/types';
 import { verify } from '../domain/verify';
-import { firstReading, krwPerUsd, readerLook, readingPlace, setReaderLook, setReadingPlace, type ReaderLook } from '../store/settings';
+import { firstReading, krwPerUsd, readerLook, setReaderLook, type ReaderLook } from '../store/settings';
 import { h } from './dom';
+import { openGapSheet, pageNames, unread, type GapActions } from './gaps';
 import { icon } from './icons';
 import { openSheet, sheetItem } from './sheet';
 import { clearToast, toastError } from './toast';
 import { verifyBox } from './verifyBox';
 
-export interface ReaderActions {
+type Block = Doc['blocks'][number];
+
+export interface ReaderActions extends GapActions {
   screen: (...children: Node[]) => void;
   backButton: HTMLElement;
-  save: (doc: Doc) => Promise<void>;
+  mark: (at: string, mark: Omit<MarkRecord, 'id'> | null) => Promise<void>;
+  place: (at: string) => void;
+  /** 다시 읽을 때 돈이 드나 */
+  paid: boolean;
   decorate: () => void;
   cover: () => void;
   remove: () => void;
@@ -28,25 +35,25 @@ const TWO_PAGES = 840;
 
 /** 읽기 화면에 보이는 글자 전부 (원문 대조용). 해설·그림은 뺀다 */
 function readerText(doc: Doc): string {
-  return doc.blocks.map((b, i) => renderBlock(b, i).textContent ?? '').join('\n');
+  return doc.blocks.map((b) => renderBlock(b).textContent ?? '').join('\n');
 }
 
-function sentences(text: string, block: number, first: number): (Node | string)[] {
+function sentences(text: string, block: string): (Node | string)[] {
   return sentenceParts(text).flatMap((part, i) => {
     const body = part.trimStart();
-    return [part.slice(0, part.length - body.length), h('span', { class: 's', 'data-s': `${block}:${first + i}` }, body)];
+    return [part.slice(0, part.length - body.length), h('span', { class: 's', 'data-s': `${block}:${i}` }, body)];
   });
 }
 
-function renderBlock(b: Block, i: number): HTMLElement {
-  const id = { 'data-b': String(i) };
+function renderBlock(b: Block): HTMLElement {
+  const id = { 'data-b': b.id };
   switch (b.kind) {
-    case 'heading': return h(b.level === 1 ? 'h2' : b.level === 2 ? 'h3' : 'h4', id, h('span', { 'data-s': `${i}:0` }, b.text));
-    case 'paragraph': return h('p', id, ...sentences(b.text, i, 0));
-    case 'note': return h('div', { ...id, class: 'r-note' }, h('b', {}, b.title), h('p', {}, ...sentences(b.text, i, 0)));
-    case 'code': return h('pre', id, h('span', { 'data-s': `${i}:0` }, b.text));
-    case 'math': return h('p', { ...id, class: 'r-math' }, h('span', { 'data-s': `${i}:0` }, b.text));
-    case 'figure': return h('p', { ...id, class: b.image ? 'r-image' : 'r-figure' }, h('span', { 'data-s': `${i}:0` }, b.caption));
+    case 'heading': return h(b.level === 1 ? 'h2' : b.level === 2 ? 'h3' : 'h4', id, h('span', { 'data-s': `${b.id}:0` }, b.text));
+    case 'paragraph': return h('p', id, ...sentences(b.text, b.id));
+    case 'note': return h('div', { ...id, class: 'r-note' }, h('b', {}, b.title), h('p', {}, ...sentences(b.text, b.id)));
+    case 'code': return h('pre', id, h('span', { 'data-s': `${b.id}:0` }, b.text));
+    case 'math': return h('p', { ...id, class: 'r-math' }, h('span', { 'data-s': `${b.id}:0` }, b.text));
+    case 'figure': return h('p', { ...id, class: b.image ? 'r-image' : 'r-figure' }, h('span', { 'data-s': `${b.id}:0` }, b.caption));
   }
 }
 
@@ -54,9 +61,13 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   let doc = initial;
   const sections = splitSections(doc);
   const contents = toc(doc);
+  const order = new Map(doc.blocks.map((b, i) => [b.id, i]));
+  /** "칸 번호:문장 순서" → 지금 몇 번째 칸인지 */
+  const blockOf = (at: string) => order.get(at.split(':')[0]!) ?? 0;
+  const start = (block: number) => `${doc.blocks[block]?.id ?? ''}:0`;
   let look = readerLook();
   let section = 0, page = 0, pages = 1, step = 1;
-  let place = readingPlace(doc.id) ?? '0:0';
+  let place = doc.place ?? start(0);
   let urls: string[] = [];
 
   const flow = h('div', { class: 'flow' });
@@ -76,13 +87,17 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   root.classList.toggle('first', first);
 
   // ---- 그리기 ----
+  const gapNote = (g: Gap) => h('p', { class: 'r-gap' }, h('span', {}, `${pageNames(g.pages)}을 아직 읽지 못했어요`),
+    h('button', { onclick: () => openGapSheet(unread(doc.gaps), g.pages, act.paid, act) }, '다시 읽기'));
+
   function draw(index: number) {
     section = index;
     urls.forEach((u) => URL.revokeObjectURL(u));
     urls = [];
     const s = sections[section]!;
-    flow.replaceChildren(...doc.blocks.slice(s.from, s.to).map((b, k) => {
-      const i = s.from + k, el = renderBlock(b, i);
+    const gaps = (at: number) => doc.gaps.filter((g) => g.at === at).map(gapNote);
+    flow.replaceChildren(...doc.blocks.slice(s.from, s.to).flatMap((b, k) => {
+      const el = renderBlock(b);
       if (b.kind === 'figure' && b.image) {
         const url = URL.createObjectURL(b.image);
         urls.push(url);
@@ -90,16 +105,16 @@ export function showReader(initial: Doc, act: ReaderActions): void {
         img.addEventListener('load', () => layout());
         el.append(img);
       }
-      const notes = doc.explanations.filter((x) => x.afterBlock === i);
+      const notes = doc.notes.filter((x) => x.after === b.id);
       if (notes.length) el.append(h('button', { class: 'r-why', onclick: () => openSheet('쉽게 풀어보기 (원문 아님)', () => notes.map((n) => h('p', {}, n.text)), 'reading') }, '풀이'));
-      return el;
-    }));
+      return [...gaps(s.from + k), el];
+    }), ...(s.to === doc.blocks.length ? gaps(s.to) : []));
     paintMarks();
   }
 
   function paintMarks() {
     flow.querySelectorAll<HTMLElement>('.s').forEach((el) => {
-      const m = doc.marks?.[el.dataset.s!];
+      const m = doc.marks[el.dataset.s!];
       if (m) el.dataset.mark = m; else delete el.dataset.mark;
     });
   }
@@ -149,7 +164,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     const all = [...flow.querySelectorAll<HTMLElement>('[data-s]')];
     // 이 쪽에서 시작하는 첫 문장. 없으면(긴 문장이 이어지는 쪽) 바로 앞 문장
     const here = all.find((el) => leftOf(el) + 2 >= page * step) ?? all[all.length - 1];
-    if (here) { place = here.dataset.s!; setReadingPlace(doc.id, place); }
+    if (here) { place = here.dataset.s!; act.place(place); }
   }
 
   function move(by: 1 | -1) {
@@ -157,17 +172,17 @@ export function showReader(initial: Doc, act: ReaderActions): void {
     const next = section + by;
     if (next < 0 || next >= sections.length) return;
     draw(next);
-    place = `${sections[next]!.from}:0`;
+    place = start(sections[next]!.from);
     layout();
     turn(by > 0 ? 0 : pages - 1);
   }
 
   function jump(at: string) {
-    const block = Number(at.split(':')[0]);
+    const block = blockOf(at);
     draw(Math.max(0, sections.findIndex((s) => block >= s.from && block < s.to)));
     place = at;
     layout();
-    setReadingPlace(doc.id, place);
+    act.place(place);
     root.classList.remove('open');
   }
 
@@ -190,7 +205,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
   stage.addEventListener('click', (e) => {
     if (held) { held = false; return; }
-    if ((e.target as Element).closest('.r-why')) return;
+    if ((e.target as Element).closest('.r-why, .r-gap button')) return;
     if (!pop.hidden) { pop.hidden = true; return; }
     const x = e.clientX / root.clientWidth;
     if (x > 0.68) move(1);
@@ -214,17 +229,18 @@ export function showReader(initial: Doc, act: ReaderActions): void {
       paintMarks();
     };
     const set = async (color: MarkColor | null) => {
-      const before = doc.marks?.[key] ?? null;
+      const before = doc.marks[key] ?? null;
+      const text = sentenceAt(doc.blocks[blockOf(key)], Number(key.split(':')[1])) ?? '';
       clearToast();
       paint(color);
       pop.hidden = true;
       stage.focus({ preventScroll: true }); // 누른 버튼이 사라져서, 돌려놓지 않으면 화살표 키가 듣지 않는다
       // 저장하지 못했으면 화면도 되돌린다. 칠해진 채로 두면 저장된 줄 안다
-      try { await act.save(doc); } catch (e) { paint(before); toastError(e); }
+      try { await act.mark(key, color && { color, text }); } catch (e) { paint(before); toastError(e); }
     };
     pop.replaceChildren(
       ...MARKS.map((m) => h('button', { 'aria-label': `${m.name} 형광펜`, onclick: () => void set(m.id) }, h('i', { 'data-pen': m.id }))),
-      ...(doc.marks?.[key] ? [h('button', { onclick: () => void set(null) }, '지움')] : []));
+      ...(doc.marks[key] ? [h('button', { onclick: () => void set(null) }, '지움')] : []));
     pop.hidden = false;
     const visible = [...s.getClientRects()].filter((r) => r.right > 0 && r.left < root.clientWidth);
     const above = Math.min(...visible.map((r) => r.top)) - pop.offsetHeight - 8, below = Math.max(...visible.map((r) => r.bottom)) + 8;
@@ -235,28 +251,29 @@ export function showReader(initial: Doc, act: ReaderActions): void {
   // ---- 판 ----
   function showToc() {
     openSheet('목차', (close) => contents.length
-      ? contents.map((t) => { const b = sheetItem(t.title, () => { close(); jump(`${t.block}:0`); }); b.dataset.level = String(t.level); return b; })
+      ? contents.map((t) => { const b = sheetItem(t.title, () => { close(); jump(start(t.block)); }); b.dataset.level = String(t.level); return b; })
       : [h('p', {}, '이 책에서는 제목을 찾지 못했어요.')], 'reading');
   }
 
   function showMarks() {
-    const order = (k: string) => k.split(':').map(Number) as [number, number];
-    const keys = Object.keys(doc.marks ?? {}).sort((a, b) => order(a)[0] - order(b)[0] || order(a)[1] - order(b)[1]);
+    const sentence = (k: string) => Number(k.split(':')[1]);
+    const keys = Object.keys(doc.marks).sort((a, b) => blockOf(a) - blockOf(b) || sentence(a) - sentence(b));
     openSheet('칠한 문장', (close) => {
       const items = keys.flatMap((k) => {
-        const [block, i] = order(k), b = doc.blocks[block];
-        const text = b && 'text' in b ? sentenceParts(b.text)[i]?.trim() : undefined;
-        return text ? [sheetItem(h('span', { class: 's', 'data-mark': doc.marks![k]! }, text), () => { close(); jump(k); })] : [];
+        const text = sentenceAt(doc.blocks[blockOf(k)], sentence(k));
+        return text ? [sheetItem(h('span', { class: 's', 'data-mark': doc.marks[k]! }, text), () => { close(); jump(k); })] : [];
       });
       return items.length ? items : [h('p', {}, '아직 칠한 문장이 없어요. 문장을 길게 누르면 형광펜이 나와요.')];
     }, 'reading');
   }
 
   function more() {
+    const missing = unread(doc.gaps);
     openSheet('더보기', (close) => [
+      missing.length ? sheetItem(`못 읽은 ${missing.length}쪽`, () => { close(); openGapSheet(missing, missing, act.paid, act); }) : null,
       sheetItem('인쇄', () => { close(); act.decorate(); }),
       sheetItem('원문 확인', () => { close(); openSheet('원문 확인', () => [verifyBox(doc, doc.originalText === undefined ? { ok: true, sentences: 0 } : verify(doc.originalText, readerText(doc))),
-        doc.usage?.length ? h('p', { 'data-testid': 'doc-cost' }, `이 책을 읽는 데 쓴 비용: ${formatCost(sumUsd(doc.usage), krwPerUsd())}`) : null], 'reading'); }),
+        doc.usage.length ? h('p', { 'data-testid': 'doc-cost' }, `이 책을 읽는 데 쓴 비용: ${formatCost(sumUsd(doc.usage), krwPerUsd())}`) : null], 'reading'); }),
       sheetItem(doc.cover ? '표지 바꾸기' : '표지 만들기', () => { close(); act.cover(); }),
       sheetItem('책 지우기', () => { close(); act.remove(); }),
     ], 'reading');
@@ -297,7 +314,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
 
   applyLook();
   act.screen(root);
-  const block = Number(place.split(':')[0]);
+  const block = blockOf(place);
   draw(Math.max(0, sections.findIndex((s) => block >= s.from && block < s.to)));
   layout();
   const watch = new ResizeObserver(() => { if (root.isConnected) layout(); else { watch.disconnect(); urls.forEach((u) => URL.revokeObjectURL(u)); } });

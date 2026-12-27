@@ -6,7 +6,7 @@ import { arrangeLines, missedLines, ocrParagraphs, type OcrLine } from '../domai
 import { mergeLine, type OcrWord } from '../domain/ocrMerge';
 import { enhance, linesAreVertical, quarterTurn, shrink, splitSpread, straighten, toGray, type Gray } from '../domain/pageImage';
 import { toBlocks } from '../domain/structure';
-import type { Engine, PageImage, Progress } from './types';
+import { EngineError, type Engine, type PageImage, type Progress } from './types';
 
 /** 읽을 때 한 쪽의 긴 변 크기. 실제 교재 사진 3장으로 비교해 고른 값 */
 const PAGE_LONG_SIDE = 3300;
@@ -47,7 +47,7 @@ export const freeEngine: Engine = {
     let gray = enhance(await grayOf(page));
     const vertical = linesAreVertical(gray);
     report = (p) => onProgress?.(p * 0.05, '준비 중');
-    const w = await getWorkers();
+    const w = await getWorkers().catch(() => { throw new EngineError('글자 읽기 데이터를 받지 못했어요. 인터넷 연결을 확인해 주세요.', { stop: true }); });
     if (vertical) gray = quarterTurn(gray, await uprightTurn(gray, w.korean));
 
     const pages = splitSpread(gray);

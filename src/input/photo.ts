@@ -1,5 +1,5 @@
 // 사진 넣기 (F1). 돌아간 사진은 사용자가 돌린 각도대로 바로 세워서 엔진에 넘긴다.
-// 원본 사진은 저장하지 않는다 (N1).
+// 원본 사진은 읽기 전까지만 기기에 두고, 다 읽으면 지운다 (N1).
 
 export async function rotatedCanvas(file: Blob, quarterTurns: number): Promise<HTMLCanvasElement> {
   const bmp = await createImageBitmap(file);

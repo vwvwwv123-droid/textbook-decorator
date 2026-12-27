@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 
 /** 더하기 → 파일 넣기 */
-export async function add(page: Page, kind: 'photo' | 'pdf' | 'epub', file: Upload) {
+export async function add(page: Page, kind: 'photo' | 'pdf' | 'epub', file: Upload | Upload[]) {
   await page.getByRole('button', { name: '책 넣기' }).click();
   await page.getByTestId(`${kind}-input`).setInputFiles(file);
 }

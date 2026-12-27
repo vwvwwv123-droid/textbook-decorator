@@ -1,18 +1,18 @@
 // 칸 목록 → 테마 입힌 화면 (F5) + 워터마크 (F7)
 import { getTheme, splitHeadingNumber, type ThemeId } from '../domain/themes';
-import type { Block, Explanation } from '../domain/types';
+import type { Doc } from '../domain/types';
 import { h } from './dom';
 
 export interface RenderOptions {
   watermark: string; // 보이는 워터마크 글
-  explanations?: Explanation[]; // 해설 상자 (F9, 원문 아님)
+  notes: Doc['notes']; // 해설 상자 (F9, 원문 아님)
 }
 
-export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
+export function renderBlocks(blocks: Doc['blocks'], opt: RenderOptions): HTMLElement {
   const root = h('article', { class: 'doc' });
-  const explainAfter = new Map<number, string[]>();
-  for (const x of opt.explanations ?? []) explainAfter.set(x.afterBlock, [...(explainAfter.get(x.afterBlock) ?? []), x.text]);
-  for (const [i, b] of blocks.entries()) {
+  const explainAfter = new Map<string, string[]>();
+  for (const x of opt.notes) explainAfter.set(x.after, [...(explainAfter.get(x.after) ?? []), x.text]);
+  for (const b of blocks) {
     switch (b.kind) {
       case 'heading': {
         const { num, title } = splitHeadingNumber(b.text);
@@ -36,7 +36,7 @@ export function renderBlocks(blocks: Block[], opt: RenderOptions): HTMLElement {
         break;
       } // "[그림]" 표시는 CSS로 (원문 대조에 안 섞이게)
     }
-    for (const text of explainAfter.get(i) ?? []) root.append(h('aside', { class: 'explain' }, text));
+    for (const text of explainAfter.get(b.id) ?? []) root.append(h('aside', { class: 'explain' }, text));
   }
   root.append(h('div', { class: 'wm-foot' }, opt.watermark));
   return root;

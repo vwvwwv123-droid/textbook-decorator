@@ -11,13 +11,13 @@ test('원문 대조: 그대로면 ✅, 내용이 바뀌면 ⚠ 와 바뀐 문장
 
   // 저장된 칸의 글자를 몰래 바꿔 본다 (꾸미기가 내용을 바꾼 상황 흉내)
   await page.evaluate(() => new Promise<void>((res) => {
-    const r = indexedDB.open('textbook-decorator', 1);
+    const r = indexedDB.open('textbook-decorator');
     r.onsuccess = () => {
-      const s = r.result.transaction('docs', 'readwrite').objectStore('docs');
+      const s = r.result.transaction('pages', 'readwrite').objectStore('pages');
       s.getAll().onsuccess = (e) => {
-        const doc = (e.target as IDBRequest).result[0];
-        doc.blocks = doc.blocks.map((b: { text?: string }) => ({ ...b, text: b.text?.replace('a few', 'all') }));
-        s.put(doc).onsuccess = () => res();
+        const first = (e.target as IDBRequest).result[0];
+        first.blocks = first.blocks.map((b: { text?: string }) => ({ ...b, text: b.text?.replace('a few', 'all') }));
+        s.put(first).onsuccess = () => res();
       };
     };
   }));

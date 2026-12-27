@@ -17,11 +17,20 @@ export interface ReadResult {
   usage?: UsageRecord;
 }
 
+/** 화면에 그대로 보여 줄 수 있는 읽기 오류 */
+export class EngineError extends Error {
+  constructor(message: string, readonly more: {
+    /** 다음 쪽도 똑같이 실패할 문제 (키, 충전, 인터넷). 여기서 멈춘다 */
+    stop?: boolean;
+    /** 실패했지만 돈은 든 요청 */
+    usage?: UsageRecord;
+  } = {}) { super(message); }
+}
+
 export interface Engine {
   name: EngineName;
   label: string;
   /** 해설을 만들 수 있나 (무료 엔진은 false) */
   canExplain: boolean;
   read(page: PageImage, onProgress?: Progress): Promise<ReadResult>;
-  explain?(blocks: Block[]): Promise<Explanation[]>;
 }

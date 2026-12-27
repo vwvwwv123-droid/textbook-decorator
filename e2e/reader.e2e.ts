@@ -58,9 +58,9 @@ test('읽기: 넘기기 → 형광펜 → 다시 열면 읽던 곳', async ({ pa
   expect(await count(page)).toMatch(/^3 \/ /);
   // 기기 DB에 저장될 때까지
   await expect.poll(() => page.evaluate(() => new Promise((res) => {
-    const open = indexedDB.open('textbook-decorator', 1);
-    open.onsuccess = () => { open.result.transaction('docs').objectStore('docs').getAll().onsuccess = (e) => { open.result.close(); res(Object.values((e.target as IDBRequest).result[0].marks ?? {})); }; };
-  }))).toEqual(['pink']);
+    const open = indexedDB.open('textbook-decorator');
+    open.onsuccess = () => { open.result.transaction('marks').objectStore('marks').getAll().onsuccess = (e) => { open.result.close(); res((e.target as IDBRequest).result.map((m: { color: string; text: string }) => [m.color, m.text.length > 5])); }; };
+  }))).toEqual([['pink', true]]);
 
   await page.reload();
   await page.getByRole('button', { name: /빵집의 숫자/ }).click();

@@ -2,13 +2,14 @@
 import type { Block, Doc } from './types';
 
 export interface Section { from: number; to: number; title: string }
+type Parts = { blocks: Block[] } & Pick<Doc, 'chapters'>;
 export interface TocItem { block: number; title: string; level: number }
 
 /** 한 번에 그리는 칸 수. 책 전체를 한꺼번에 그리면 느려서 나눈다 */
 const MAX_BLOCKS = 250;
 
 /** 책을 부분으로 나눈다: 전자책은 장, 나머지는 가장 큰 제목마다. 너무 길면 더 자른다 */
-export function splitSections(doc: Pick<Doc, 'blocks' | 'chapters'>): Section[] {
+export function splitSections(doc: Parts): Section[] {
   const { blocks } = doc;
   const headings = blocks.flatMap((b, i) => (b.kind === 'heading' ? [{ block: i, title: b.text, level: b.level }] : []));
   const top = Math.min(...headings.map((x) => x.level));
@@ -22,7 +23,7 @@ export function splitSections(doc: Pick<Doc, 'blocks' | 'chapters'>): Section[] 
   return out;
 }
 
-export function toc(doc: Pick<Doc, 'blocks' | 'chapters'>): TocItem[] {
+export function toc(doc: Parts): TocItem[] {
   if (doc.chapters?.length) return doc.chapters.map((c) => ({ ...c, level: 1 }));
   return doc.blocks.flatMap((b, i) => (b.kind === 'heading' ? [{ block: i, title: b.text, level: b.level }] : []));
 }
