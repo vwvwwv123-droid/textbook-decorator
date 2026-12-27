@@ -13,6 +13,8 @@ export async function add(page: Page, kind: 'photo' | 'pdf' | 'epub', file: Uplo
 export async function openBars(page: Page) {
   const reader = page.getByTestId('reader');
   await expect(reader).toBeVisible();
+  // 메뉴가 닫히는 중(0.2초)에 누르면, 사라지는 메뉴가 클릭을 가로채서 다시 열리지 않는다
+  await reader.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   if (!(await reader.evaluate((e) => e.classList.contains('open')))) {
     const { width, height } = page.viewportSize()!;
     await page.mouse.click(width / 2, height - 90);
