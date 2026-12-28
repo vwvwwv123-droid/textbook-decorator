@@ -1,6 +1,6 @@
 // 화면: 목록 → 넣기(사진·PDF·전자책) → 쪽마다 읽어 저장 → 보기
 import { getEngine } from '../engine';
-import { newBundle, pageId, pageOfBlock } from '../domain/book';
+import { markedSentences, newBundle, pageId, pageOfBlock } from '../domain/book';
 import { editPiece, restoreBlock } from '../domain/edit';
 import type { Book, Doc } from '../domain/types';
 import { formatCost, MODELS, sumUsd, type ModelId } from '../domain/cost';
@@ -11,9 +11,10 @@ import { readPages, type ReadReport } from '../input/readPages';
 import { addBook, addPages, changeBlock, deleteBook, deletePhotos, dropPages, getDoc, listBooks, listUsage, pageOrder, patchBook, rewritePages, setMark, setMarks } from '../store/db';
 import { keepAwake } from './awake';
 import { backupPanel, restoreButton } from './backup';
-import { openBookSheet, renderCover, showCoverEditor } from './cover';
+import { showCoverEditor } from './cover';
 import { h } from './dom';
 import { openGapSheet, pageNames, unread } from './gaps';
+import { homeScreen } from './home';
 import { icon } from './icons';
 import { installBox } from './install';
 import { goBack, setBack } from './nav';
@@ -21,8 +22,10 @@ import { showEditor } from './editor';
 import { showReader } from './reader';
 import { showPrint } from './print';
 import { openSheet, sheetItem } from './sheet';
+import { applyShelfColor } from './shelfColor';
+import { openReview } from './study';
 import { toast, toastError } from './toast';
-import { SHELF_COLORS, shelfLook, type ReaderLook } from '../domain/reading';
+import { SHELF_COLORS, type ReaderLook } from '../domain/reading';
 import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setReaderSize, setShelfColor, shelfColor } from '../store/settings';
 
 const app = document.getElementById('app')!;
@@ -45,16 +48,6 @@ function backButton(go: () => void) {
   return h('button', { class: 'icon-btn', 'aria-label': '뒤로', onclick: goBack }, icon('back'));
 }
 
-function applyShelfColor(color: string) {
-  const look = shelfLook(color);
-  for (const [k, v] of Object.entries({ '--home-bg': look.bg, '--home-ink': look.ink, '--home-shelf': look.shelf })) document.documentElement.style.setProperty(k, v);
-}
-
-/** 화면 읽어 주는 기능이 말할 읽은 정도 */
-const readLabel = (d: Book) => (!d.progress ? '' : d.progress >= 1 ? ', 다 읽음' : `, ${Math.max(1, Math.round(d.progress * 100))}% 읽음`);
-/** 쪽수 표시. 전자책은 화면마다 쪽이 달라져서 장 수로 보여 준다 */
-const lengthLabel = (d: Book) => (d.source === 'epub' ? `${d.pages}장` : `${d.pages}쪽`);
-
 function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
@@ -63,25 +56,29 @@ function newId() {
 export async function showHome(message?: string, good = false) {
   setBack(null);
   applyShelfColor(shelfColor());
-  await placeSaved; // 방금 읽던 책의 순서와 읽은 정도가 맞게 보이도록
+  await placeSaved; // 방금 읽던 책의 순서가 맞게 보이도록
   let docs: Book[];
   try { docs = await listBooks(); } catch { return showLocked(message); }
+  const covers = (id: string) => coverScreens(id, () => void showHome());
   screen(
-    h('header', { class: 'home' }, h('h1', {}, '책꾸'), h('button', { class: 'icon-btn', onclick: () => showSettings(), 'aria-label': '설정' }, icon('settings'))),
-    message ? (good ? h('div', { class: 'notice', role: 'status' }, message) : errorBox(message)) : null,
-    h('div', { class: 'shelves' },
-      ...docs.map((d) =>
-        holdable(h('button', { class: 'book', 'aria-label': `${d.title}, ${lengthLabel(d)}${readLabel(d)}` }, h('span', { class: 'on-shelf' }, renderCover(d.title, d.id, d.cover)), h('span', { class: 'book-read' }, h('i', { style: `width:${Math.round((d.progress ?? 0) * 100)}%` })), h('span', { class: 'book-title' }, d.title)), () => void openDoc(d.id), () => openBookSheet(d, coverScreens(d.id, () => void showHome()), {
-          rename: async (title) => { try { await patchBook(d.id, { title }); } catch (e) { return toastError(e); } void showHome(); },
-          remove: () => void removeBook(d.id),
-        }))),
-      h('button', { class: 'book', 'aria-label': '책 넣기', onclick: addSheet }, h('span', { class: 'on-shelf' }, h('span', { class: 'cover-add' }, icon('plus')))),
-    ),
+    homeScreen(docs, {
+      open: (id) => void openDoc(id),
+      review: (id) => void reviewBook(id),
+      patch: async (book, change) => { try { await patchBook(book.id, change); } catch (e) { toastError(e); return false; } Object.assign(book, change); return true; },
+      remove: (id) => void removeBook(id),
+      covers, add: addSheet, settings: () => void showSettings(),
+    }, message ? (good ? h('div', { class: 'notice', role: 'status' }, message) : errorBox(message)) : null),
     docs.length === 0 ? h('p', { class: 'empty' }, '아직 넣은 교재가 없어요. 더하기를 눌러 첫 책을 꽂아 보세요.') : null,
     ...(docs.length === 0 ? restoreButton('link', restored) : []),
-    docs.length > 0 && !docs.some((d) => d.cover) ? h('p', { class: 'muted' }, '책을 길게 누르면 표지와 제목을 바꿀 수 있어요.') : null,
     installBox(),
   );
+}
+
+/** 펼친 책의 복습 */
+async function reviewBook(id: string) {
+  const doc = await load(id), cards = doc ? markedSentences(doc).filter((x) => x.penned) : [];
+  if (cards.length) openReview(cards);
+  else if (doc) toast('아직 칠한 문장이 없어요. 책에서 펜으로 칠하면 그 문장으로 복습할 수 있어요.', true);
 }
 
 const restored = (message: string) => void showHome(message, true);
@@ -284,7 +281,7 @@ async function showSettings() {
   const own = h('input', { type: 'color', 'aria-label': '책장 색 직접 고르기' });
   own.value = shelfColor();
   const shelf = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': '책장 색' },
-    ...SHELF_COLORS.map((c) => h('button', { role: 'radio', 'data-color': c.bg, onclick: () => pickShelf(c.bg) }, h('i', { style: `background:linear-gradient(${c.bg} 72%, ${shelfLook(c.bg).shelf} 72% 84%, ${c.bg} 84%)` }), c.name)));
+    ...SHELF_COLORS.map((c) => h('button', { role: 'radio', 'data-color': c.bg, onclick: () => pickShelf(c.bg) }, h('i', { style: `background:linear-gradient(${c.bg} 72%, #a8794e 72% 84%, ${c.bg} 84%)` }), c.name)));
   const pickShelf = (c: string) => {
     keep(setShelfColor(c));
     applyShelfColor(c);
@@ -441,26 +438,6 @@ function showEmpty(doc: Doc, gaps: { retry: () => void; drop: (pages: string[]) 
     left.length ? h('button', { class: 'wide primary', onclick: () => openGapSheet(left, left, engineName() === 'claude', gaps) }, `이어서 읽기 (${left.length}쪽)`) : null,
     h('button', { class: 'wide', onclick: remove }, '책 지우기'),
   );
-}
-
-/** 책장의 책: 누르면 열고, 길게 누르면 표지 설정 */
-function holdable(book: HTMLElement, open: () => void, hold: () => void) {
-  let timer = 0, held = false, x = 0, y = 0;
-  const stop = () => { clearTimeout(timer); book.classList.remove('held'); };
-  const fire = () => { stop(); if (held) return; held = true; hold(); };
-  book.addEventListener('pointerdown', (e) => {
-    held = false;
-    if (e.button) return;
-    [x, y] = [e.clientX, e.clientY];
-    book.classList.add('held');
-    timer = window.setTimeout(fire, 500);
-  });
-  book.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
-  for (const end of ['pointerup', 'pointercancel', 'pointerleave']) book.addEventListener(end, stop);
-  // 안드로이드의 길게 누르기, 마우스 오른쪽 버튼, 키보드 메뉴 키
-  book.addEventListener('contextmenu', (e) => { e.preventDefault(); fire(); });
-  book.addEventListener('click', () => { const was = held; held = false; if (!was) open(); });
-  return book;
 }
 
 const coverScreens = (id: string, cancel: () => void) => ({ screen, backButton, save: async (change: Pick<Book, 'title' | 'cover'>) => {

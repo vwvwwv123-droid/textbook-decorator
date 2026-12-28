@@ -35,11 +35,20 @@ export interface CoverScreens {
   /** 저장하지 않고 돌아가기 */
   cancel: () => void;
 }
-/** 책장에서 길게 눌렀을 때만 쓰는 일 */
-export interface ShelfActions { rename: (title: string) => void; remove: () => void }
-
-/** 책장에서 길게 눌렀을 때: 제목, 표지, 지우기 */
-export const openBookSheet = (doc: Book, ui: CoverScreens, act: ShelfActions) => editor(doc, ui).sheet(act);
+/** 책 설정 판에서 표지를 바꾸는 길 셋: 찍기, 사진 고르기, 디자인만. 책 정보를 고친 뒤에 불러도 되게 그때그때 만든다 */
+export function coverWays(doc: Book, ui: CoverScreens, close: () => void) {
+  const { camera, file } = photoInputs((f) => { close(); editor(doc, ui).crop(f); });
+  return { inputs: [camera, file], camera: () => camera.click(), file: () => file.click(), design: () => { close(); editor(doc, ui).pick(); } };
+}
+/** 사진 넣는 숨은 칸 둘. 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다 */
+function photoInputs(use: (f: File) => void) {
+  const input = (camera: boolean) => {
+    const el = h('input', { type: 'file', accept: 'image/*', class: 'hidden', 'data-testid': camera ? 'cover-camera' : 'cover-input', ...(camera ? { capture: 'environment' } : {}) });
+    el.addEventListener('change', () => { const f = el.files?.[0]; if (f) use(f); });
+    return el;
+  };
+  return { camera: input(true), file: input(false) };
+}
 /** 후보·색 고르기 화면. 저장을 눌러야 문서가 바뀐다 */
 export const showCoverEditor = (doc: Book, ui: CoverScreens) => editor(doc, ui).pick();
 
@@ -54,32 +63,12 @@ function editor(doc: Book, ui: CoverScreens) {
     name.addEventListener('input', () => { title = name.value; changed(); });
     return name;
   };
-  /** 사진 넣는 버튼 둘. 요즘 갤럭시는 사진 고르기 화면에 카메라가 없어서 따로 둔다 */
   const photoButtons = (close: () => void, back: () => void) => {
-    const input = (camera: boolean) => {
-      const el = h('input', { type: 'file', accept: 'image/*', class: 'hidden', 'data-testid': camera ? 'cover-camera' : 'cover-input', ...(camera ? { capture: 'environment' } : {}) });
-      el.addEventListener('change', () => { const f = el.files?.[0]; if (f) { close(); void crop(f, back); } });
-      return el;
-    };
-    const camera = input(true), file = input(false);
+    const { camera, file } = photoInputs((f) => { close(); void crop(f, back); });
     return [camera, file,
       h('button', { class: 'wide primary', onclick: () => camera.click() }, '책 표지 찍기'),
       h('button', { class: 'wide', onclick: () => file.click() }, '사진에서 고르기')];
   };
-
-  function sheet(act: ShelfActions) {
-    openSheet('책 설정', (close) => {
-      // 제목을 고쳤을 때만 저장 단추가 나온다
-      const save = h('button', { class: 'primary', onclick: () => { close(); act.rename(shown()); } }, '제목 저장');
-      save.hidden = true;
-      return [
-        h('div', { class: 'cover-now' }, renderCover(title, doc.id, cover, 220), h('div', {}, titleField(() => { save.hidden = shown() === doc.title; }), save)),
-        ...photoButtons(close, ui.cancel),
-        h('button', { class: 'wide', onclick: () => { close(); pick(); } }, '디자인과 색만 바꾸기'),
-        h('button', { class: 'wide danger', onclick: () => { close(); act.remove(); } }, '책 지우기'),
-      ];
-    });
-  }
 
   function pick(error?: string) {
     const pic = picOf(cover, title), paint = painter(cover, pic, start.shape);
@@ -193,7 +182,7 @@ function editor(doc: Book, ui: CoverScreens) {
     );
   }
 
-  return { sheet, pick };
+  return { pick, crop: (f: File) => void crop(f, ui.cancel) };
 }
 
 async function loadPhoto(f: Blob): Promise<HTMLCanvasElement> {

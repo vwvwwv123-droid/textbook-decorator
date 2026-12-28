@@ -11,6 +11,9 @@ const PATHS = {
   pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>',
   edit: '<path d="M5 5h9M5 10h6M5 15h4M12 19l1-3 6-6 2 2-6 6z"/>',
   look: '<path d="M3 19L8 6l5 13M5 14.5h6"/><circle cx="18" cy="15.500" r="3.200"/><path d="M21.200 12v7"/>',
+  view: '<path d="M4 5h6v14H4zM14 5h6v6h-6zM14 15h6v4h-6z"/>',
+  brush: '<path d="M5 19c0-4 2-5 4-5l2 2c0 3-3 4-6 3M10 13l8-9 2 2-8 9z"/>',
+  tag: '<path d="M4 12V5h7l9 9-7 7zM8 9h.01"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 

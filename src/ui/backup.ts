@@ -17,7 +17,7 @@ async function download(): Promise<void> {
 async function restore(file: Blob): Promise<string> {
   const backup = await readBackup(file);
   const added = await addMissingBooks(backup.books);
-  restoreLook(backup.settings);
+  restoreLook(backup.settings, new Set(backup.books.flatMap((b) => b.book.cat ?? [])));
   const kept = backup.books.length - added;
   return `책 ${added}권을 되살렸어요.${kept ? ` 이미 있는 ${kept}권은 그대로 뒀어요.` : ''}`;
 }

@@ -50,7 +50,11 @@ export interface Book {
   paper?: PaperLook;
   /** 책장에 보이는 표지. 없으면 기본 표지 */
   cover?: Cover;
-  /** 읽은 정도 (0~1). 책장에 얇은 선으로 보인다 */
+  /** 카테고리 번호. 지운 카테고리면 나누지 않은 책으로 본다 */
+  cat?: string | undefined;
+  /** 책장 맨 앞에 고정 */
+  pin?: boolean;
+  /** 마지막으로 펼친 곳까지의 글자 비율 (0~1). 얼마나 읽었는지와는 달라서 화면에 보이지 않는다 */
   progress?: number;
   /** 읽던 곳: "칸 번호:문장 순서" */
   place?: string;

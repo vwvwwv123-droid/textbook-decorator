@@ -4,12 +4,13 @@ import { h } from './dom';
 /** 다시 해서 잘됐을 때, 앞의 실패 알림이 남아 있지 않게 */
 export const clearToast = () => document.querySelector('.toast')?.remove();
 
-/** calm: 문제가 아니라 그냥 알림 */
-export function toast(message: string, calm = false): void {
+/** calm: 문제가 아니라 그냥 알림. action: 되돌리기 같은 단추 */
+export function toast(message: string, calm = false, action?: { label: string; run: () => void }): void {
   clearToast();
-  const box = h('div', { class: calm ? 'toast calm' : 'toast', role: 'alert' }, message);
+  const box = h('div', { class: calm ? 'toast calm' : 'toast', role: 'alert' }, message, action && h('button', { onclick: action.run }, action.label));
   box.addEventListener('click', () => box.remove());
-  document.body.append(box);
+  // 판이 열려 있으면 그 안에 넣어야 판에 가리지 않고 눌린다
+  ([...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].pop() ?? document.body).append(box);
   setTimeout(() => box.remove(), 7000);
 }
 

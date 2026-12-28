@@ -1,7 +1,7 @@
 // 읽기 화면: 좌우를 누르면 넘기고, 가운데를 누르면 단추가 숨고, 문장을 길게 누르면 색·메모·고치기.
 // 펜을 들면 넘기기 대신 문지른 낱말에 표시한다.
 // 화면 크기가 바뀌면(돌리기·화면 나누기) 쪽을 다시 나누고 읽던 문장으로 돌아간다.
-import { pageOfBlock, sentenceAt } from '../domain/book';
+import { markedSentences, pageOfBlock, sentenceAt } from '../domain/book';
 import { formatCost, sumUsd } from '../domain/cost';
 import { pieces } from '../domain/edit';
 import { allPens, paintRange, storePens } from '../domain/pens';
@@ -388,11 +388,7 @@ export function showReader(initial: Doc, act: ReaderActions): void {
 
   /** 형광펜과 메모를 책 순서대로 */
   function showMarks() {
-    const sentence = (k: string) => Number(k.split(':')[1]);
-    const items = [...new Set([doc.marks, doc.pens, doc.memos].flatMap((x) => Object.keys(x)))]
-      .filter((k) => order.has(k.split(':')[0]!))
-      .sort((a, b) => blockOf(a) - blockOf(b) || sentence(a) - sentence(b))
-      .flatMap((at) => { const text = sentenceAt(doc.blocks[blockOf(at)], sentence(at)); return text ? [{ at, text, penned: !!(doc.marks[at] || doc.pens[at]), memo: doc.memos[at] }] : []; });
+    const items = markedSentences(doc);
     const colored = items.filter((x) => x.penned);
     const shown = (x: { at: string; text: string }) => { const s = h('span', { class: 's' }, x.text); paintSentence(s, doc.marks[x.at], doc.pens[x.at]); return s; };
     openSheet('내 표시', (close) => items.length ? [

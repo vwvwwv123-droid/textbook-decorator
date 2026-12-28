@@ -1,6 +1,7 @@
 // 기기 설정 (localStorage). 문서가 아니라 기기에 붙는 값만.
 import type { ModelId } from '../domain/cost';
 import { SHELF_COLORS, type ReaderLook } from '../domain/reading';
+import { parseShelf, type Shelf } from '../domain/shelf';
 import type { EngineName } from '../domain/types';
 
 // 저장소가 막혔거나 꽉 차도 화면이 멈추지 않게 한다. 저장하지 못한 값은 앱을 닫을 때까지만 기억한다.
@@ -49,6 +50,14 @@ export const setKrwPerUsd = (n: number) => put('krwPerUsd', String(n));
 export const shelfColor = () => { const c = get('shelfColor') ?? ''; return /^#[0-9a-f]{6}$/i.test(c) ? c : SHELF_COLORS[0]!.bg; };
 export const setShelfColor = (c: string) => put('shelfColor', c);
 
+/** 보기, 순서, 카테고리, 벽지와 소품 */
+export const shelf = (): Shelf => parseShelf(get('shelf'));
+export const setShelf = (change: Partial<Shelf>) => put('shelf', JSON.stringify({ ...shelf(), ...change }));
+/** 책장에서 아직 안 써 본 손짓만 알려 준다 */
+export type Gesture = 'hold' | 'swipe' | 'pinch';
+export const usedGestures = () => (get('gestures') ?? '').split(',') as Gesture[];
+export const useGesture = (g: Gesture) => { if (!usedGestures().includes(g)) put('gestures', [...usedGestures(), g].filter(Boolean).join(',')); };
+
 // ---- 읽기 화면 ----
 /** 꾸미지 않은 책의 모양. 꾸민 책은 책 정보의 look을 쓴다 */
 export function readerLook(): ReaderLook {
@@ -68,7 +77,11 @@ export const firstReading = () => { const first = !get('readerSeen'); put('reade
 export const lastBackup = () => get('lastBackup');
 export const setLastBackup = (iso: string) => put('lastBackup', iso);
 /** 백업에 넣는 설정. API 키와 기기번호는 넣지 않는다 */
-const LOOK_KEYS = ['shelfColor', 'reader', 'owner'];
+const LOOK_KEYS = ['shelfColor', 'shelf', 'reader', 'owner'];
 export const savedLook = (): Record<string, string> => Object.fromEntries(LOOK_KEYS.flatMap((k) => { const v = get(k); return v ? [[k, v]] : []; }));
-/** 이 기기에서 이미 고른 설정은 그대로 둔다 */
-export const restoreLook = (saved: Record<string, string>) => { for (const k of LOOK_KEYS) if (saved[k] && get(k) === null) put(k, saved[k]!); };
+/** 이 기기에서 이미 고른 설정은 그대로 둔다. 되살린 책이 쓰는 카테고리(cats)는 없으면 더한다 */
+export function restoreLook(saved: Record<string, string>, cats: ReadonlySet<string> = new Set()) {
+  for (const k of LOOK_KEYS) if (saved[k] && get(k) === null) put(k, saved[k]!);
+  const now = shelf().cats, missing = parseShelf(saved.shelf ?? null).cats.filter((c) => cats.has(c.id) && !now.some((x) => x.id === c.id));
+  if (missing.length) setShelf({ cats: [...now, ...missing] });
+}

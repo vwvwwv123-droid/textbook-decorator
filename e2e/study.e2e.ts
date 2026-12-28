@@ -8,20 +8,20 @@ const shot = async (page: Page, name: string) => { if (process.env.STUDY_SHOT) {
 const EPUB = { name: 'bread.epub', mimeType: 'application/epub+zip', buffer: makeEpub() };
 const tool = async (page: Page, name: string) => { await openBars(page); await page.getByRole('button', { name, exact: true }).click(); };
 
-test('책장: 읽은 책이 앞으로 오고, 읽은 정도가 보인다. 길게 눌러 제목 바꾸기·지우기 (C3·C4)', async ({ page }) => {
+test('책장: 읽은 책이 앞으로 온다. 길게 눌러 제목 바꾸기·지우기 (C3·C4)', async ({ page }) => {
   await fakeClaude(page, () => 'ok');
   await add(page, 'epub', EPUB);
   await expect(page.getByTestId('reader')).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.goBack();
-  await expect(page.getByRole('button', { name: /빵집의 숫자, 2장, \d+% 읽음/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '빵집의 숫자, 2장', exact: true })).toBeVisible();
   await start(page, 1);
   await expect(page.getByTestId('reader')).toBeVisible();
   await page.goBack();
   const titles = page.locator('.book-title');
   await expect(titles.first()).toContainText('넣은 책');
-  await expect(page.getByRole('button', { name: /넣은 책, 1쪽, 다 읽음/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /넣은 책, 1쪽$/ })).toBeVisible();
   await page.getByRole('button', { name: /빵집의 숫자/ }).click();
   await expect(page.getByTestId('reader')).toBeVisible();
   await page.goBack();
@@ -29,10 +29,12 @@ test('책장: 읽은 책이 앞으로 오고, 읽은 정도가 보인다. 길게
   await shot(page, 'shelf');
 
   await page.getByRole('button', { name: /넣은 책/ }).click({ button: 'right' });
-  await expect(page.getByRole('button', { name: '제목 저장' })).toBeHidden();
+  await page.getByRole('button', { name: '제목', exact: true }).click();
   await page.getByLabel('책 제목').fill('시험 범위');
   await shot(page, 'book');
-  await page.getByRole('button', { name: '제목 저장' }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.hb-name')).toHaveText('시험 범위');
+  await page.getByRole('button', { name: '닫기' }).click();
   const renamed = page.getByRole('button', { name: /시험 범위, 1쪽/ });
   await expect(renamed).toBeVisible();
   await renamed.click({ button: 'right' });

@@ -131,7 +131,8 @@ test('표지: 손가락으로 길게 누르기, 짧게 누르기, 밀기', async
   await send('touchEnd');
 
   // 사진 없이 디자인·색만
-  await page.getByRole('button', { name: '디자인과 색만 바꾸기' }).tap();
+  await sheet.getByRole('button', { name: '표지' , exact: true }).tap();
+  await page.getByRole('button', { name: '디자인과 색' }).tap();
   await expect(page.getByRole('radiogroup', { name: '색' }).getByRole('radio')).toHaveCount(7);
   await expect(page.getByRole('button', { name: '이 표지로 하기' })).toBeInViewport({ ratio: 1 });
   await page.getByRole('radio', { name: '반복 무늬' }).tap();

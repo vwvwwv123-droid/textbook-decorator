@@ -127,6 +127,15 @@ export function assemble({ book, pages, images, marks }: Bundle): Doc {
   return doc;
 }
 
+/** 표시하거나 메모한 문장을 책 순서대로. penned: 칠한 문장 */
+export function markedSentences(doc: Doc): { at: string; text: string; penned: boolean; memo: string | undefined }[] {
+  const order = new Map(doc.blocks.map((b, i) => [b.id, i])), split = (at: string) => at.split(':') as [string, string];
+  return [...new Set([doc.marks, doc.pens, doc.memos].flatMap((x) => Object.keys(x)))]
+    .flatMap((at) => { const [block, n] = split(at), i = order.get(block); return i === undefined ? [] : [{ at, i, n: Number(n) }]; })
+    .sort((a, b) => a.i - b.i || a.n - b.n)
+    .flatMap(({ at, i, n }) => { const text = sentenceAt(doc.blocks[i], n); return text ? [{ at, text, penned: !!(doc.marks[at] || doc.pens[at]), memo: doc.memos[at] }] : []; });
+}
+
 /** 칸의 한 문장. 칠한 글자를 함께 적어 둘 때 쓴다 */
 export function sentenceAt(b: Block | undefined, i: number): string | undefined {
   return b && 'text' in b ? sentenceParts(b.text)[i]?.trim() : undefined;
