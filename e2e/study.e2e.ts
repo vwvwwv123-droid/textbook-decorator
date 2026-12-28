@@ -78,7 +78,7 @@ test('메모: 형광펜과 따로 달고, 고쳐도 따라가고, 다시 열어�
   await page.locator('.flow .r-memo').click();
   await expect(page.getByRole('textbox', { name: '메모' })).toHaveValue('시험에 나옴');
   await page.getByRole('button', { name: '닫기' }).click();
-  await tool(page, '내 표시');
+  await more(page, '내 표시');
   await expect(page.getByRole('dialog')).toContainText('시험에 나옴');
   await expect(page.getByRole('button', { name: /복습/ })).toHaveCount(0); // 칠한 문장이 없다
   await page.getByRole('button', { name: '닫기' }).click();
@@ -100,7 +100,7 @@ test('복습: 낱말을 가리고, 「다시 볼래요」는 뒤에 또 나온�
     await page.getByRole('button', { name: '노랑 형광펜' }).click();
     await expect(page.locator('.flow [data-mark]', { hasText: n })).toHaveCount(1);
   }
-  await tool(page, '내 표시');
+  await more(page, '내 표시');
   await shot(page, 'marks');
   await page.getByRole('button', { name: '칠한 문장으로 복습 (2)' }).click();
   const left = page.getByTestId('review-left');

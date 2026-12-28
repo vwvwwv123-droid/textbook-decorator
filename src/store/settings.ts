@@ -1,6 +1,6 @@
 // 기기 설정 (localStorage). 문서가 아니라 기기에 붙는 값만.
 import type { ModelId } from '../domain/cost';
-import { SHELF_COLORS, type PaperId } from '../domain/reading';
+import { SHELF_COLORS, type ReaderLook } from '../domain/reading';
 import type { EngineName } from '../domain/types';
 
 // 저장소가 막혔거나 꽉 차도 화면이 멈추지 않게 한다. 저장하지 못한 값은 앱을 닫을 때까지만 기억한다.
@@ -50,13 +50,14 @@ export const shelfColor = () => { const c = get('shelfColor') ?? ''; return /^#[
 export const setShelfColor = (c: string) => put('shelfColor', c);
 
 // ---- 읽기 화면 ----
-export interface ReaderLook { size: number; line: number; font: 'serif' | 'sans'; paper: PaperId }
+/** 꾸미지 않은 책의 모양. 꾸민 책은 책 정보의 look을 쓴다 */
 export function readerLook(): ReaderLook {
   // 태블릿은 눈에서 더 멀어서 조금 크게 시작한다
-  const base: ReaderLook = { size: Math.min(innerWidth, innerHeight) >= 700 ? 21 : 18, line: 1.95, font: 'serif', paper: 'white' };
+  const base: ReaderLook = { size: Math.min(innerWidth, innerHeight) >= 700 ? 21 : 18, line: 1.95, font: 'serif', paper: 'white', pattern: 'none', head: 'plain', point: 'blue' };
   try { return { ...base, ...(JSON.parse(get('reader') ?? '{}') as Partial<ReaderLook>) }; } catch { return base; }
 }
-export const setReaderLook = (l: ReaderLook) => put('reader', JSON.stringify(l));
+/** 글자 크기와 줄 간격은 눈에 맞춘 값이라 다른 책에도 쓴다. 나머지는 책마다 다르다 */
+export const setReaderSize = ({ size, line }: ReaderLook) => put('reader', JSON.stringify({ ...readerLook(), size, line }));
 /** 옛 읽던 곳 ("칸 순서:문장 순서"). 지금은 책 정보에 있고, 옛 책을 옮길 때만 읽는다 */
 export const oldReadingPlace = (id: string) => get('place:' + id);
 /** 읽기 화면 사용법을 처음 한 번만 보여 준다 */

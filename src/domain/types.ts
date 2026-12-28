@@ -2,6 +2,7 @@
 import type { UsageRecord } from './cost';
 import type { Cover } from './cover';
 import type { PaperLook } from './paper';
+import type { ReaderLook } from './reading';
 import type { ThemeId } from './themes';
 
 /** 교재 한 부분. 엔진이 읽은 글을 이 칸들로 나눈다 (F4). I: 그림을 담는 방법 */
@@ -24,7 +25,11 @@ export type EngineName = 'free' | 'claude';
 export type SourceKind = 'photo' | 'pdf' | 'epub';
 
 /** 형광펜 색 */
-export type MarkColor = 'yellow' | 'pink' | 'blue';
+export type MarkColor = 'yellow' | 'pink' | 'blue' | 'green';
+/** 낱말에 하는 표시: 형광펜, 밑줄, 물결, 별표 */
+export type PenKind = 'hl' | 'ul' | 'wave' | 'star';
+/** 문장의 from번째 글자부터 to번째 앞까지 */
+export interface Pen { from: number; to: number; kind: PenKind; color: MarkColor }
 
 // ---- 저장하는 모양 (점검 보고서 7-1). 책 정보·쪽·그림·형광펜을 따로 둔다 ----
 
@@ -39,6 +44,8 @@ export interface Book {
   pages: number;
   /** 고른 테마. 없으면 기본 테마 (F5) */
   theme?: ThemeId;
+  /** 본문 꾸미기: 글꼴, 종이, 제목 모양. 없으면 기본 모양 */
+  look?: ReaderLook;
   /** 인쇄 종이 설정. 책마다 글 길이가 달라서 책에 붙인다 */
   paper?: PaperLook;
   /** 책장에 보이는 표지. 없으면 기본 표지 */
@@ -55,8 +62,10 @@ export interface Book {
 
 /** 칸 번호 "쪽.칸"은 한 번 정하면 바뀌지 않는다. 쪽을 끼워 넣어도 형광펜이 제자리에 있다 */
 export type StoredBlock = BlockWith<string> & BlockInfo;
-/** before: 직접 고친 칸의 원래 글자 */
-interface BlockInfo { id: string; before?: string }
+/** 편집에서 고른 모양: 본문, 제목, 상자 */
+export type Shape = 'text' | 'head' | 'box';
+/** before: 직접 고친 칸의 원래 글자. mine: 교재에 없는, 직접 쓴 글. gone: 뺀 그림. 직접 쓴 칸이 아니면 번호의 뒷자리가 교재에 나온 순서다 */
+interface BlockInfo { id: string; before?: string; mine?: true; shape?: Shape; gone?: true }
 export type DocBlock = Block & BlockInfo;
 /** 해설. 칸 번호에 붙는다 */
 export interface Note { after: string; text: string }
@@ -83,8 +92,8 @@ export interface PageRecord {
 }
 /** 전자책 그림, 교재 사진. 사진은 다 읽으면 줄여서 남긴다 */
 export interface ImageRecord { id: string; blob: Blob }
-/** 문장에 한 표시: 형광펜과 메모. 둘 중 하나는 있다. 글과 따로 저장해 원문을 건드리지 않는다. text는 표시한 문장 */
-export interface MarkRecord { id: string; color?: MarkColor; memo?: string; text: string }
+/** 문장에 한 표시: 문장 전체 형광펜(color), 낱말 표시(pens), 메모. 하나는 있다. 글과 따로 저장해 원문을 건드리지 않는다. text는 표시한 문장 */
+export interface MarkRecord { id: string; color?: MarkColor; memo?: string; pens?: Pen[]; text: string }
 
 /** 책 한 권을 이루는 기록 전부 */
 export interface Bundle { book: Book; pages: PageRecord[]; images: ImageRecord[]; marks: MarkRecord[] }
@@ -112,6 +121,8 @@ export interface Doc extends Book {
   chapters?: { block: number; title: string }[];
   /** "칸 번호:문장 순서" → 색 */
   marks: Record<string, MarkColor>;
+  /** "칸 번호:문장 순서" → 낱말 표시 */
+  pens: Record<string, Pen[]>;
   /** "칸 번호:문장 순서" → 메모 */
   memos: Record<string, string>;
   gaps: Gap[];

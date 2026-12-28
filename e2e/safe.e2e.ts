@@ -59,8 +59,7 @@ test('백업: 데이터를 모두 지워도 책·형광펜·표지·그림·읽�
   expect(await book.locator('.cover').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(240, 67, 43)');
   await book.click();
   await expect(fresh.getByTestId('page-count')).toHaveText(/^[2-9] /); // 화면 크기가 달라 쪽 번호는 다를 수 있다
-  await openBars(fresh);
-  await fresh.getByRole('button', { name: '내 표시' }).click();
+  await more(fresh, '내 표시');
   await expect(fresh.getByRole('dialog').locator('[data-mark=pink]')).toHaveCount(1);
   await fresh.getByRole('button', { name: '닫기' }).click();
   await fresh.getByRole('button', { name: '목차' }).click();
@@ -140,12 +139,14 @@ test('설정: 고치고 뒤로 가도 남는다', async ({ page }) => {
   await expect(page.getByLabel('환율')).toHaveValue('1500');
 });
 
-test('읽기: 처음에는 글만 보이고, 메뉴를 열어도 첫 줄이 가려지지 않는다', async ({ page }) => {
+test('읽기: 단추가 늘 보이고 첫 줄을 가리지 않으며, 가운데를 누르면 글만 보인다', async ({ page }) => {
   await page.goto('/');
   await add(page, 'epub', EPUB);
   await expect(page.getByTestId('reader')).toBeVisible();
-  await expect(page.getByRole('button', { name: '더보기' })).toBeHidden();
-  await expect(page.getByText('가운데 메뉴')).toBeVisible();
+  for (const name of ['더보기', '목차', '찾기', '펜', '편집', '꾸미기']) await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  await expect(page.getByText('가운데 글만 보기')).toBeVisible();
+  await page.mouse.click(206, 400);
+  await expect(page.getByRole('button', { name: '펜', exact: true })).toBeHidden();
   await expect(page.getByText('공유 금지')).toHaveCount(0); // 워터마크는 인쇄 화면에만
   for (const [width, height] of [[360, 780], [780, 360], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });

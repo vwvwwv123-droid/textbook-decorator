@@ -8,7 +8,7 @@ import type { Draft } from '../input/draft';
 import { readEpub } from '../input/epub';
 import { readPdf } from '../input/pdf';
 import { readPages, type ReadReport } from '../input/readPages';
-import { addBook, addPages, changeBlock, deleteBook, deletePhotos, dropPages, getDoc, listBooks, listUsage, pageOrder, patchBook, setMark } from '../store/db';
+import { addBook, addPages, changeBlock, deleteBook, deletePhotos, dropPages, getDoc, listBooks, listUsage, pageOrder, patchBook, rewritePages, setMark, setMarks } from '../store/db';
 import { keepAwake } from './awake';
 import { backupPanel, restoreButton } from './backup';
 import { openBookSheet, renderCover, showCoverEditor } from './cover';
@@ -17,12 +17,13 @@ import { openGapSheet, pageNames, unread } from './gaps';
 import { icon } from './icons';
 import { installBox } from './install';
 import { goBack, setBack } from './nav';
+import { showEditor } from './editor';
 import { showReader } from './reader';
 import { showPrint } from './print';
 import { openSheet, sheetItem } from './sheet';
 import { toast, toastError } from './toast';
-import { SHELF_COLORS, shelfLook } from '../domain/reading';
-import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setShelfColor, shelfColor } from '../store/settings';
+import { SHELF_COLORS, shelfLook, type ReaderLook } from '../domain/reading';
+import { apiKey, deviceId, engineName, krwPerUsd, model, owner, setApiKey, setEngineName, setKrwPerUsd, setModel, setOwner, setReaderSize, setShelfColor, shelfColor } from '../store/settings';
 
 const app = document.getElementById('app')!;
 
@@ -365,6 +366,16 @@ async function openDoc(id: string): Promise<Doc | undefined> {
     screen,
     backButton: backButton(() => showHome()),
     mark: (at, change) => setMark(id, at, change),
+    marks: (changes) => setMarks(id, changes),
+    look: lookSaver(id),
+    openEditor: async (from, to, block) => {
+      await lookSaved;
+      showEditor(doc, from, to, block, {
+        screen, backButton,
+        save: (items, scope) => rewritePages(id, items, scope),
+        done: async (place) => { if (place) await patchBook(id, { place }).catch(() => {}); void openDoc(id); },
+      });
+    },
     place: placeSaver(id),
     paid: engineName() === 'claude',
     edit: async (block, piece, text, place) => {
@@ -402,6 +413,22 @@ function placeSaver(id: string) {
   return (place: string, progress: number) => {
     next = { place, progress };
     if (!busy) placeSaved = save();
+  };
+}
+
+/** 꾸민 모양 저장. 막대를 끄는 동안에는 마지막 것만 저장한다 */
+let lookSaved: Promise<void> = Promise.resolve();
+function lookSaver(id: string) {
+  let next: ReaderLook | null = null, busy = false;
+  const save = async () => {
+    busy = true;
+    while (next) { const look = next; next = null; await patchBook(id, { look }).catch(toastError); }
+    busy = false;
+  };
+  return (look: ReaderLook) => {
+    next = look;
+    setReaderSize(look);
+    if (!busy) lookSaved = save();
   };
 }
 

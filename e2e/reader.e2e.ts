@@ -11,7 +11,9 @@ const visible = (page: Page) => page.evaluate(() => [...document.querySelectorAl
 test('전자책: 장·그림·글자를 그대로 가져온다', async ({ page }) => {
   await page.goto('/');
   await add(page, 'epub', EPUB);
-  await expect(page.getByTestId('reader')).toContainText('첫째 장'); // 아래 막대의 장 이름
+  await expect(page.getByTestId('reader')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.r-mark')).toHaveText('첫째 장'); // 아래 여백의 장 이름
   await more(page, '원문 확인');
   await expect(page.getByTestId('verify')).toContainText('원문과 같아요');
   await page.getByRole('button', { name: '닫기' }).click();
@@ -66,8 +68,7 @@ test('읽기: 넘기기 → 형광펜 → 다시 열면 읽던 곳', async ({ pa
   await page.getByRole('button', { name: /빵집의 숫자/ }).click();
   await expect(page.locator('.flow [data-mark=pink]')).toHaveCount(1);
   expect(await count(page)).toMatch(/^3 \/ /);
-  await openBars(page);
-  await page.getByRole('button', { name: '내 표시' }).click();
+  await more(page, '내 표시');
   await expect(page.getByRole('dialog').locator('[data-mark=pink]')).toHaveCount(1);
 });
 
@@ -87,8 +88,9 @@ test('글자·배경 설정과 책장 색이 다시 열어도 남는다', async 
   await page.goto('/');
   await add(page, 'epub', EPUB);
   await openBars(page);
-  await page.getByRole('button', { name: '글자·배경' }).click();
+  await page.getByRole('button', { name: '꾸미기' }).click();
   await page.getByLabel('글자 크기').fill('26');
+  await page.getByRole('tab', { name: '종이' }).click();
   await page.getByRole('radio', { name: '밤' }).click();
   await shot(page, 'phone_look');
   await page.getByRole('button', { name: '닫기' }).click();

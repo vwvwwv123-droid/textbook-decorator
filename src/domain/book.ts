@@ -1,5 +1,6 @@
 // 책 기록 만들기·모으기. 저장소도 화면도 모른다.
 import type { UsageRecord } from './cost';
+import { shaped } from './edit';
 import { sentenceParts } from './reading';
 import type { Block, Book, Bundle, Doc, DocBlock, Explanation, ImageRecord, MarkColor, PageRecord, StoredBlock } from './types';
 
@@ -81,7 +82,12 @@ export function insertPages(book: Book, pages: PageRecord[], drafts: PageDraft[]
 /** 기록을 모아 화면이 쓰는 책으로 */
 export function assemble({ book, pages, images, marks }: Bundle): Doc {
   const pictures = new Map(images.map((x) => [x.id, x.blob]));
-  const doc: Doc = { ...book, blocks: [], asRead: [], edits: [], trimmed: [], photos: new Map(), notes: [], usage: [], marks: {}, memos: {}, gaps: [] };
+  const doc: Doc = { ...book, blocks: [], asRead: [], edits: [], trimmed: [], photos: new Map(), notes: [], usage: [], marks: {}, pens: {}, memos: {}, gaps: [] };
+  const place = (id: string) => Number(id.slice(id.indexOf('.') + 1));
+  const withPicture = (b: Extract<StoredBlock, { kind: 'figure' }>): DocBlock => {
+    const { image, ...rest } = b, blob = image === undefined ? undefined : pictures.get(image);
+    return blob ? { ...rest, image: blob } : rest;
+  };
   const originals: string[] = [], chapters: NonNullable<Doc['chapters']> = [];
   for (const p of [...pages].sort((a, b) => a.order - b.order)) {
     for (const u of p.usage) doc.usage.push(u);
@@ -90,33 +96,32 @@ export function assemble({ book, pages, images, marks }: Bundle): Doc {
       if (last?.at === doc.blocks.length) last.pages.push(p); else doc.gaps.push({ at: doc.blocks.length, pages: [p] });
       continue;
     }
-    const starts = new Map<string, number>();
+    const starts = new Map<string, number>(), top = doc.blocks.length;
     for (const b of p.blocks) {
       starts.set(b.id, doc.blocks.length);
-      if (b.kind === 'figure') {
-        const { image, ...rest } = b, blob = image === undefined ? undefined : pictures.get(image);
-        const made: DocBlock = blob ? { ...rest, image: blob } : rest;
-        doc.blocks.push(made);
-        doc.asRead.push(made);
-        continue;
+      if (b.gone) doc.edits.push({ id: b.id, before: '그림', after: '' });
+      else if (b.kind === 'figure') doc.blocks.push(withPicture(b));
+      else {
+        if (b.before !== undefined) doc.edits.push({ id: b.id, before: b.before, after: b.text });
+        if (b.text || b.before === undefined) doc.blocks.push(shaped(b)); // 글자를 모두 지운 칸은 보이지 않는다
       }
-      if (b.before === undefined) { doc.blocks.push(b); doc.asRead.push(b); continue; }
-      doc.asRead.push({ ...b, text: b.before });
-      doc.edits.push({ id: b.id, before: b.before, after: b.text });
-      if (b.text) doc.blocks.push(b); // 글자를 모두 지운 칸은 보이지 않는다
     }
+    // 원문 대조용: 직접 쓴 글은 빼고, 옮긴 칸은 교재 순서로, 고친 글자는 고치기 전으로
+    const read = p.blocks.filter((b) => !b.mine).sort((a, b) => place(a.id) - place(b.id));
+    for (const b of read) doc.asRead.push(b.kind === 'figure' ? withPicture(b) : { ...b, text: b.before ?? b.text });
     const photo = pictures.get(photoId(p.id));
     if (photo) doc.photos.set(p.id.slice(p.id.lastIndexOf('/') + 1), { order: p.order, photo });
     for (const t of p.trimmed ?? []) doc.trimmed.push(t);
     for (const n of p.notes) doc.notes.push(n);
-    for (const c of p.chapters ?? []) chapters.push({ block: starts.get(c.block) ?? doc.blocks.length, title: c.title });
+    for (const c of p.chapters ?? []) chapters.push({ block: c.block === read[0]?.id ? top : starts.get(c.block) ?? doc.blocks.length, title: c.title }); // 첫 칸을 옮겨도 장은 쪽 맨 앞에서 시작한다
     if (p.original !== undefined) originals.push(p.original);
   }
   if (originals.length) doc.originalText = originals.join('\n');
-  if (chapters.length) doc.chapters = chapters;
+  if (chapters.length) doc.chapters = chapters.sort((a, b) => a.block - b.block);
   for (const m of marks) {
     const at = m.id.slice(book.id.length + 1);
     if (m.color) doc.marks[at] = m.color;
+    if (m.pens?.length) doc.pens[at] = m.pens;
     if (m.memo) doc.memos[at] = m.memo;
   }
   return doc;

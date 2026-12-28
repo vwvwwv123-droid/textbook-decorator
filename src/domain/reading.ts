@@ -46,10 +46,34 @@ export const SHELF_COLORS: readonly { name: string; bg: string }[] = [
 export const PAPERS = [
   { id: 'white', name: '흰색', bg: '#ffffff', ink: '#23262a', muted: '#6b7178' },
   { id: 'paper', name: '종이', bg: '#f5f0e6', ink: '#2e2a24', muted: '#716959' },
+  { id: 'green', name: '연두', bg: '#e8f1e4', ink: '#24301f', muted: '#56654f' },
   { id: 'gray', name: '회색', bg: '#e4e6e8', ink: '#24282c', muted: '#5b6167' },
   { id: 'night', name: '밤', bg: '#191b1e', ink: '#c4c8cd', muted: '#8b9198' },
 ] as const;
 export type PaperId = (typeof PAPERS)[number]['id'];
+
+// ---- 본문 꾸미기 ----
+export const FONTS = [
+  { id: 'serif', name: '바탕', css: "'Gowun Batang', 'Noto Serif KR', Batang, serif" },
+  { id: 'sans', name: '고딕', css: "Pretendard, 'Malgun Gothic', system-ui, sans-serif" },
+  { id: 'round', name: '둥근', css: "'Gowun Dodum', 'Malgun Gothic', sans-serif" },
+  { id: 'hand', name: '손글씨', css: "'Nanum Pen Script', 'Malgun Gothic', cursive" },
+] as const;
+/** 손글씨 글꼴은 같은 크기에서 훨씬 작게 보인다 */
+export const fontScale = (font: ReaderLook['font']) => (font === 'hand' ? 1.3 : 1);
+export const PATTERNS = [{ id: 'none', name: '무지' }, { id: 'line', name: '줄' }, { id: 'grid', name: '모눈' }, { id: 'dot', name: '점' }] as const;
+export const HEADS = [{ id: 'plain', name: '기본' }, { id: 'bar', name: '세로줄' }, { id: 'tape', name: '테이프' }, { id: 'box', name: '색 상자' }] as const;
+export const POINTS = [{ id: 'blue', name: '파랑', color: '#2447e6' }, { id: 'red', name: '빨강', color: '#c93a2a' }, { id: 'green', name: '초록', color: '#1f7a55' }, { id: 'purple', name: '보라', color: '#6d52c9' }] as const;
+
+export interface ReaderLook {
+  size: number;
+  line: number;
+  font: (typeof FONTS)[number]['id'];
+  paper: PaperId;
+  pattern: (typeof PATTERNS)[number]['id'];
+  head: (typeof HEADS)[number]['id'];
+  point: (typeof POINTS)[number]['id'];
+}
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex: string) => {

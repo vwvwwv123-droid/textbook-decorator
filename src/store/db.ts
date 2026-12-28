@@ -3,8 +3,8 @@
 // 뒤의 셋은 번호가 "책/…"로 시작해서, 책 번호만 알면 한 권 것을 모두 찾는다.
 import { assemble, fromOldDoc, insertPages, markId, pageId, pageOfBlock, photoId, type OldDoc, type PageDraft } from '../domain/book';
 import type { UsageRecord } from '../domain/cost';
-import type { BlockMarks, Edited } from '../domain/edit';
-import type { Book, Bundle, Doc, ImageRecord, MarkColor, MarkRecord, PageRecord } from '../domain/types';
+import { rewritePage, type BlockMarks, type DraftItem, type Edited } from '../domain/edit';
+import type { Book, Bundle, Doc, ImageRecord, MarkColor, MarkRecord, PageRecord, Pen } from '../domain/types';
 import { oldReadingPlace } from './settings';
 
 const DB_NAME = 'textbook-decorator';
@@ -119,14 +119,18 @@ export const deleteBook = (id: string) => run('readwrite', (s) => {
 
 // ---- 형광펜 ----
 /** 표시 바꾸기. null은 지우기, 적지 않은 것은 그대로 둔다. 색도 메모도 없으면 기록을 지운다 */
-export interface MarkChange { text: string; color?: MarkColor | null; memo?: string | null }
-export const setMark = (book: string, at: string, change: MarkChange) => run('readwrite', (s, then) => {
-  const id = markId(book, at);
+export interface MarkChange { text: string; color?: MarkColor | null; memo?: string | null; pens?: Pen[] }
+export const setMark = (book: string, at: string, change: MarkChange) => setMarks(book, [{ at, ...change }]);
+/** 여러 문장을 한 번에. 하나라도 실패하면 모두 그대로다 */
+export const setMarks = (book: string, changes: ({ at: string } & MarkChange)[]) => run('readwrite', (s, then) => {
+  for (const change of changes) {
+  const id = markId(book, change.at);
   then<MarkRecord | undefined>(s('marks').get(id), (now) => {
-    const color = change.color === undefined ? now?.color : change.color, memo = change.memo === undefined ? now?.memo : change.memo;
-    if (color || memo) s('marks').put({ id, text: change.text, ...(color ? { color } : {}), ...(memo ? { memo } : {}) } satisfies MarkRecord);
+    const color = change.color === undefined ? now?.color : change.color, memo = change.memo === undefined ? now?.memo : change.memo, pens = change.pens ?? now?.pens ?? [];
+    if (color || memo || pens.length) s('marks').put({ id, text: change.text, ...(color ? { color } : {}), ...(memo ? { memo } : {}), ...(pens.length ? { pens } : {}) } satisfies MarkRecord);
     else s('marks').delete(id);
   });
+  }
   return nothing;
 });
 
@@ -169,6 +173,27 @@ export const changeBlock = (book: string, block: string, fn: (page: PageRecord, 
     for (const m of marks) s('marks').delete(m.id);
     for (const [i, m] of made.marks) s('marks').put({ id: `${at}:${i}`, ...m } satisfies MarkRecord);
   });
+  return nothing;
+});
+
+/** 편집 화면에서 고친 것을 한 번에 저장한다. items: 쪽 번호 → 남은 칸, scope: 화면에 나왔던 칸 */
+export const rewritePages = (book: string, items: Map<string, DraftItem[]>, scope: ReadonlySet<string>) => run('readwrite', (s, then) => {
+  for (const [n, list] of items) {
+    const head = markId(book, n), page = s('pages').get(pageId(book, Number(n))) as IDBRequest<PageRecord | undefined>;
+    // 이 쪽의 표시 전부. 글자 순서에서 . 바로 다음이 /이다
+    then<MarkRecord[]>(s('marks').getAll(IDBKeyRange.bound(head + '.', head + '/', false, true)), (marks) => {
+      if (!page.result) return;
+      const by = new Map<string, BlockMarks>();
+      for (const { id, ...m } of marks) {
+        const [block, i] = id.slice(book.length + 1).split(':') as [string, string];
+        by.set(block, (by.get(block) ?? new Map()).set(Number(i), m));
+      }
+      const made = rewritePage(page.result, by, list, scope);
+      s('pages').put(made.page);
+      for (const m of marks) s('marks').delete(m.id);
+      for (const [block, list] of made.marks) for (const [i, m] of list) s('marks').put({ id: markId(book, `${block}:${i}`), ...m } satisfies MarkRecord);
+    });
+  }
   return nothing;
 });
 

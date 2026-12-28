@@ -23,7 +23,7 @@ export function renderBlocks(blocks: Doc['blocks'], opt: RenderOptions): HTMLEle
       case 'paragraph': root.append(h('p', {}, b.text)); break;
       case 'code': root.append(h('pre', {}, b.text)); break;
       case 'math': root.append(h('div', { class: 'math' }, b.text)); break;
-      case 'note': root.append(h('div', { class: 'note' }, h('b', {}, b.title), h('p', {}, b.text))); break;
+      case 'note': root.append(h('div', { class: 'note' }, b.title ? h('b', {}, b.title) : null, h('p', {}, b.text))); break;
       case 'figure': {
         const fig = h('p', { class: b.image ? 'pic' : 'fig' }, b.caption);
         if (b.image) {
